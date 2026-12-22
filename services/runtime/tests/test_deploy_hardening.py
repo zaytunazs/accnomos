@@ -172,3 +172,11 @@ def test_test_connections_are_for_the_demo_only_unless_changed():
     yaml = pytest.importorskip("yaml")
     compose = yaml.safe_load((DEPLOY / "docker-compose.yml").read_text())
     assert compose["services"]["runtime"]["environment"]["TEST_CONNECTIONS"] == "${TEST_CONNECTIONS:-demo}"
+
+
+def test_the_runtime_gets_every_speech_to_text_setting_env_example_offers():
+    compose = (DEPLOY / "docker-compose.yml").read_text()
+    offered = re.findall(r"^(SPARK_WHISPER_\w+)=", (ROOT / ".env.example").read_text(), re.M)
+    assert offered
+    for name in offered:
+        assert f"{name}: ${{{name}:-}}" in compose, name

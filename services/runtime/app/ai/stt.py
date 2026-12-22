@@ -55,6 +55,7 @@ DEFAULT_STT_BASE = "http://host.docker.internal:8890"
 DEFAULT_WHISPER_MODEL = "Systran/faster-whisper-large-v3"
 OFF = ("off", "none", "0", "false", "no")
 _MODELS: dict[str, str] = {}  # url -> the model id its /models listed (asked once per process)
+_LAST: dict[str, bool] = {"ok": True}  # did the server's own speech-to-text answer the last recording? (last_ok)
 DEFAULT_TIMEOUTS: dict[str, float] = {"muse": 45.0, "whisper": 90.0}
 # Shown to users (answers, action cards): no engine or vendor names for our own server's model.
 LABELS: dict[str, str] = {"muse": "the hosted speech-to-text model", "whisper": "our own server"}
@@ -159,6 +160,12 @@ async def whisper_model(c: SttProvider, client: httpx.AsyncClient | None = None)
         return DEFAULT_WHISPER_MODEL  # not remembered: the next request asks again
     _MODELS[c.base_url] = ids[0]
     return ids[0]
+
+
+def last_ok() -> bool:
+    """False when the server's own speech-to-text failed the last recording it was given (unreachable, too slow, or
+    refusing our key), so /health doesn't say voice works while it doesn't. True until a recording says otherwise."""
+    return _LAST["ok"]
 
 
 def chain(cfg: AiConfig | None = None, env: Mapping[str, str] | None = None) -> list[SttProvider]:
@@ -268,10 +275,14 @@ async def transcribe(
             done = await _one(wav, p, words, client)
         except voice.VoiceError as exc:
             failures.append((p, exc))
+            if p.key_source != "user":
+                _LAST["ok"] = exc.status < 500  # 4xx: the recording's fault (no words, too large), not the service's
             nxt = providers[len(failures)].label if len(failures) < len(providers) else "nothing"
             # The message is ours (status words only): no key, header or audio is in it.
             log.warning("speech-to-text: %s failed (%s: %s); trying %s", p.label, exc.status, exc, nxt)
             continue
+        if p.key_source != "user":
+            _LAST["ok"] = True
         ms = int((time.perf_counter() - t0) * 1000)
         why = "; ".join(f"{f.label}: {e}" for f, e in failures) or None
         return Heard(

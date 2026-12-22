@@ -46,6 +46,7 @@ ENV = {
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stt, "_LAST", {"ok": True})
     for name in (
         "META_API_KEY",
         "MODEL_API_BASE",
@@ -445,6 +446,20 @@ def test_health_lists_speech_to_text_without_secrets(route):
     shown = json.dumps(got).lower()
     assert not any(s.lower() in shown for s in SECRETS) and WHISPER_BASE not in shown
     assert "muse" not in shown and "whisper" not in shown and stt.DEFAULT_WHISPER_MODEL.lower() not in shown
+
+
+def test_health_says_voice_is_down_after_the_service_refuses_us_until_it_answers_again(route, monkeypatch):
+    client, state, _books = route
+    monkeypatch.setattr("app.main.FFMPEG", "/usr/bin/ffmpeg")
+    monkeypatch.setenv("STT_PROVIDERS", "whisper")
+    local = {**H, "X-AI-Mode": "local"}
+    assert client.get("/health").json()["voice_ok"] is True
+    state["fake"] = Fake(None, httpx.Response(401))
+    assert _ask(client, local).status_code == 502
+    assert client.get("/health").json()["voice_ok"] is False
+    state["fake"] = Fake(None, whisper_ok("  "))  # no words in the recording: the service itself is fine
+    assert _ask(client, local).status_code == 422
+    assert client.get("/health").json()["voice_ok"] is True
 
 
 # --------------------------------------------------------------------------- #
