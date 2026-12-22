@@ -1,11 +1,12 @@
 """Accountant partners: accountants an admin adds, who pass Accnomos on to their clients.
 
 * **Codes** are ordinary promo codes with an `accountant_id`. Each accountant has one discount code (`accountants.code`,
-  percent off every payment) and any number of free-month codes for a plan the admin chose.
+  percent off the client's first 12 months) and any number of free-month codes for a plan the admin chose.
 * **The link.** A client who uses one of them is linked to that accountant (`referrals`; one live link per account).
   While linked, checkout applies the accountant's discount without the code being typed again, also after a free
-  period. The client, the accountant or an admin can end the link. That stops the commission; a discount already on a
-  subscription stays.
+  period. The full price follows by itself (discounts.py); what to offer after the first year is still to be decided,
+  and until then another code starts another discount. The client, the
+  accountant or an admin can end the link. That stops the commission; a discount already on a subscription stays.
 * **Commission** is `commission_percent` of each plan payment, ex VAT, made while the client is linked and the
   accountant is active: so nothing for a trial, a free period or a top-up. It is written when the provider says the
   payment went through (app/billing/webhooks.py), once per payment. A refund writes the matching negative line.
@@ -20,28 +21,23 @@ from __future__ import annotations
 import logging
 import re
 import secrets
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from app.billing.partner_store import PAYING
+from app.billing import discounts
 from app.billing.registry import Registry, RegistryError, Row
 
 log = logging.getLogger("accnomos.billing")
 
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L: codes are read out over the phone
+DISCOUNT_MONTHS = 12  # a rolling year from the client's first payment (the owner, 22 Dec 2026)
 MAX_DISCOUNT = 90  # a plan at £0 is a free period, not a discount (PayPal refuses a £0 price)
 
 
 def share(pence: int, part: int, whole: int = 100) -> int:
     """`pence` x part/whole, rounded half up to the penny."""
     return int((Decimal(pence) * part / whole).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-
-
-def discounted(pence: int, row: Row) -> int:
-    """A price with a percent or fixed code taken off."""
-    off = share(pence, int(row["value"])) if row["kind"] == "percent" else int(row["value"])
-    return max(pence - off, 0)
 
 
 def new_code(name: str, middle: str = "", length: int = 5) -> str:
@@ -83,7 +79,7 @@ async def link_problem(reg: Registry, acc: Row, accountant: Row) -> str | None:
     live = await reg.live_referral(acc["id"])
     if live and live["accountant_id"] != accountant["id"]:
         return "You are already linked to another accountant: remove them first (Settings › Plan & billing)"
-    if live is None and acc.get("status") in PAYING:
+    if live is None and acc.get("status") in ("active", "past_due"):
         return "You already have a paid plan: contact us and we'll link your accountant to it"
     return None
 
@@ -112,10 +108,21 @@ async def standing_discount(reg: Registry, accountant: Row) -> Row | None:
     return row if row and row.get("active") else None
 
 
-async def discount_for(reg: Registry, acc: Row) -> Row | None:
-    """The discount a linked client gets at checkout without typing a code."""
-    found = await accountant_of(reg, acc)
-    return await standing_discount(reg, found[1]) if found else None
+async def discount_for(reg: Registry, acc: Row, accountant: Row | None = None) -> discounts.Discount | None:
+    """The discount a linked client gets at checkout without typing a code: what is left of the one they have used,
+    else the accountant's code of today. The first year does not start again when the accountant's code changes."""
+    if accountant is None:
+        found = await accountant_of(reg, acc)
+        if found is None:
+            return None
+        accountant = found[1]
+    at = datetime.now(UTC)
+    for used in await reg.redemptions(acc["id"]):  # the latest first
+        row = await reg.get_code(used["code"])
+        if row and row.get("accountant_id") and row["kind"] == "percent":
+            return await discounts.left(reg, acc, row, at)
+    standing = await standing_discount(reg, accountant)
+    return await discounts.left(reg, acc, standing, at) if standing else None
 
 
 async def client_view(reg: Registry, acc: Row) -> dict[str, Any] | None:
@@ -125,7 +132,7 @@ async def client_view(reg: Registry, acc: Row) -> dict[str, Any] | None:
         if found is None:
             return None
         live, accountant = found
-        discount = await standing_discount(reg, accountant)
+        discount = await discount_for(reg, acc, accountant)
     except RegistryError:  # a side panel must not take the account page down
         log.warning("the client's accountant could not be read", exc_info=True)
         return None
@@ -133,7 +140,8 @@ async def client_view(reg: Registry, acc: Row) -> dict[str, Any] | None:
         "name": accountant["name"],
         "firm": accountant.get("firm"),
         "since": live["started_at"],
-        "discount_percent": int(discount["value"]) if discount else None,
+        "discount_percent": int(discount.row["value"]) if discount else None,
+        "discount_months": discount.months if discount else None,
     }
 
 

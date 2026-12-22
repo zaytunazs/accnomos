@@ -42,12 +42,18 @@ def admin_emails() -> frozenset[str]:
     return frozenset(e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip())
 
 
-async def require_admin(request: Request) -> str:
-    """The verified caller's email if it is on ADMIN_EMAILS; 401 without a sign-in, 403 otherwise."""
-    me = await identity.signed_in_identity(request)
-    email = (me.email or "").strip().lower()
-    if not email or email not in admin_emails():
+async def admin_login(request: Request) -> str:
+    """The address the caller signs in with, when it is on ADMIN_EMAILS. Never their profile's email: the administrator
+    of any Microsoft work tenant can set that to someone else's address."""
+    login = ((await identity.signed_in_identity(request)).login or "").strip().lower()
+    if not login or login not in admin_emails():
         raise HTTPException(403, "Admins only")
+    return login
+
+
+async def require_admin(request: Request) -> str:
+    """The verified caller's sign-in name if it is on ADMIN_EMAILS; 401 without a sign-in, 403 otherwise."""
+    email = await admin_login(request)
     if R.registry() is None:
         raise HTTPException(503, "Billing is not configured on this server")
     return email
@@ -300,7 +306,7 @@ class CodeIn(StrictBody):
     max_redemptions: int | None = Field(default=None, ge=1, le=1_000_000)
     expires_at: datetime | None = None
     duration_months: int | None = Field(default=None, ge=1, le=36)  # percent/fixed: repeat for N months
-    forever: bool = False  # percent/fixed: every payment, the only kind PayPal can take
+    forever: bool = False  # percent/fixed: every payment
     active: bool = True
 
 

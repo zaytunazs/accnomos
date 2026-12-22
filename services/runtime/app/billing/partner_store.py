@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 Row = dict[str, Any]
-PAYING = ("active", "past_due")
+PAYING = ("active",)  # a missed payment is not a paying client
 
 
 def _now() -> datetime:

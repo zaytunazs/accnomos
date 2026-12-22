@@ -7,6 +7,9 @@
 import type { CodeKind } from "./admin";
 import type { BillingInterval, BillingStatus, PlanCode } from "./billing";
 
+/** How long an accountant's discount lasts from the client's first payment (partners.py DISCOUNT_MONTHS). */
+export const DISCOUNT_MONTHS = 12;
+
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -16,7 +19,7 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const strOrNull = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
 export interface PartnerStats {
-  /** Linked now; of those, paying (active or past due), in the free trial, and on free months. */
+  /** Linked now; of those, paying, in the free trial, and on free months. */
   linked: number;
   paying: number;
   trialing: number;
@@ -28,7 +31,7 @@ export interface PartnerStats {
 export interface PartnerCode {
   code: string;
   kind: CodeKind;
-  /** Percent off every payment, or months free. */
+  /** Percent off the first DISCOUNT_MONTHS, or months free. */
   value: number;
   plan_codes: PlanCode[] | null;
   max_redemptions: number | null;

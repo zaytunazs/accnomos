@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { secondaryButton } from "@/components/invoices/Modal";
 import { describeCode } from "@/lib/admin";
 import { PLAN_NAMES, STATUS_LABEL, longDate } from "@/lib/billing";
-import { inviteLink, pounds, type CommissionLine, type PartnerClient, type PartnerCode, type Payout } from "@/lib/partners";
+import { DISCOUNT_MONTHS, inviteLink, pounds, type CommissionLine, type PartnerClient, type PartnerCode, type Payout } from "@/lib/partners";
 
 /** The tables an accountant and the admin both read: codes with their links, clients, commission and payments. */
 
@@ -40,7 +40,7 @@ export function CodeCard({ code, children }: { code: PartnerCode; children?: Rea
   return (
     <div className="rounded-xl border border-border bg-ground p-3" data-partner-code={code.code}>
       <p className="text-[15px] text-ink">
-        <strong>{code.code}</strong>: {code.kind === "percent" ? `${code.value}% off every payment, on any plan` : `${describeCode(code)}${code.plan_codes ? ` on ${code.plan_codes.map((p) => PLAN_NAMES[p]).join(" or ")}` : ""}`}
+        <strong>{code.code}</strong>: {code.kind === "percent" ? `${code.value}% off their first ${DISCOUNT_MONTHS} months, on any plan` : `${describeCode(code)}${code.plan_codes ? ` on ${code.plan_codes.map((p) => PLAN_NAMES[p]).join(" or ")}` : ""}`}
       </p>
       {code.active ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "@/components/jobs/useAccount";
 import { fieldInput, fieldLabel, primaryButton, secondaryButton } from "@/components/invoices/Modal";
+import { accessReason, noteAccount, untilLock } from "@/lib/access";
 import { track } from "@/lib/analytics";
 import { accountantOffer, billingApi, fetchPlans } from "@/lib/billing-api";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@/lib/billing";
 import { demoSession } from "@/lib/demo";
 import InviteCard from "@/components/partners/InviteCard";
-import { cleanCode, clearInvite, discounted, personLabel, savedInvite, type CodeOffer } from "@/lib/partners";
+import { DISCOUNT_MONTHS, cleanCode, clearInvite, discounted, personLabel, savedInvite, type CodeOffer } from "@/lib/partners";
 import { PAYMENTS_OFF_NOTE, PAY_WITH, PROVIDER_NAME, payChoices, type PaidProvider } from "@/lib/payments";
 
 /**
@@ -81,6 +82,11 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
       setError((e as Error).message);
     }
   }, [account]);
+
+  // What the rest of the app says about the account follows what this page has just read or changed.
+  useEffect(() => {
+    if (acct && !demoSession()) noteAccount(acct, true);
+  }, [acct]);
 
   useEffect(() => {
     // Defer so state is not set synchronously in the effect body.
@@ -234,6 +240,7 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
   const managePaypal = acct?.payments_provider === "paypal";
   // The accountant's discount, for a plan chosen now (an existing subscription has the price it started with).
   const accountantOff = acct?.accountant && !has && !paying ? acct.accountant.discount_percent : null;
+  const offMonths = acct?.accountant?.discount_months ?? DISCOUNT_MONTHS;
   const price = (pence: number) => (accountantOff ? discounted(pence, accountantOff) : pence);
   const manageLabel = managePaypal ? "Manage in PayPal" : "Manage card & invoices";
 
@@ -245,8 +252,8 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
           {pays
             ? subscribed
               ? "Your plan starts then; nothing is charged before."
-              : `Choose a plan below and ${choosing ? "subscribe" : paypal ? "subscribe with PayPal" : "add a card"} before then to keep going. If you do not, your books become read-only; nothing is deleted.`
-            : "After that your books become read-only until a plan or a promo code is applied; nothing is deleted."}
+              : `Choose a plan below and ${choosing ? "subscribe" : paypal ? "subscribe with PayPal" : "add a card"} before then to keep going. If you do not, your books are read-only for 30 days and then locked; nothing is deleted.`
+            : "After that your books are read-only for 30 days and then locked, until a plan or a promo code is applied; nothing is deleted."}
         </div>
       )}
 
@@ -285,7 +292,7 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
         {acct?.accountant && (
           <div className="mt-3 rounded-xl bg-ground p-3 text-sm text-ink" data-my-accountant="">
             <p>
-              <strong>{personLabel(acct.accountant)}</strong> is your accountant here{accountantOff ? <>, so <strong>{accountantOff}% comes off every payment</strong> of the plan you choose</> : ""}. They see your name, email, plan and what you pay for it, and earn a share of that. They don&apos;t see your books unless you share those separately.
+              <strong>{personLabel(acct.accountant)}</strong> is your accountant here{accountantOff ? <>, so <strong>{accountantOff}% comes off {offMonths === DISCOUNT_MONTHS ? `your first ${DISCOUNT_MONTHS} months` : offMonths === 1 ? "your next month" : `your next ${offMonths} months`}</strong> of the plan you choose, then you pay the full price</> : ""}. They see your name, email, plan and what you pay for it, and earn a share of that. They don&apos;t see your books unless you share those separately.
             </p>
             {confirmRemove ? (
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -300,7 +307,8 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
         )}
         {acct?.read_only && (
           <p className="mt-3 rounded-xl bg-ground p-3 text-sm text-ink" data-read-only="">
-            {acct.status === "cancelled" ? "Your plan has been cancelled" : "Your trial has ended"}, so your books are read-only. {pays ? "Choose a plan to carry on" : "Redeem a promo code below to carry on"}; nothing has been deleted.
+            {accessReason(acct.status)}, so {acct.locked ? "your account is locked" : `your books are read-only ${untilLock({ locksAt: acct.locks_at })}, then locked`}.{" "}
+            {!pays ? "Redeem a promo code below" : acct.status === "past_due" ? "Pay" : "Choose a plan"} to {acct.locked ? "open it again" : "carry on"}; nothing has been deleted.
           </p>
         )}
         {paying && acct?.cancel_at_period_end && (
@@ -310,16 +318,31 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
           </p>
         )}
         {acct?.status === "past_due" && (
-          <p className="mt-3 rounded-xl bg-ground p-3 text-sm text-ink">
-            The last payment did not go through. {managePaypal ? "Check the payment method in PayPal (Manage in PayPal)." : "Update your card under Manage card & invoices."}
-          </p>
+          <div className="mt-3 rounded-xl bg-ground p-3 text-sm text-ink" data-pay-now="">
+            <p>
+              {managePaypal
+                ? "Pay now starts your plan again from today and ends the subscription whose payment failed, so you are never charged twice."
+                : "Pay now opens your unpaid invoice, where you can pay it or change your card."}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {managePaypal ? (
+                choices.map((p) => (
+                  <button key={p} type="button" className={p === "paypal" ? primaryButton : secondaryButton} disabled={!account || busy !== null} onClick={() => void go("pay", () => billingApi.checkout(account!, { plan_code: acct.plan_code, interval: acct.billing_interval ?? "month", provider: p }))}>
+                    Pay now {PAY_WITH[p]}
+                  </button>
+                ))
+              ) : (
+                <button type="button" className={primaryButton} disabled={!account || busy !== null} onClick={() => void go("pay", () => billingApi.portal(account!))}>Pay now</button>
+              )}
+            </div>
+          </div>
         )}
       </section>
 
       {acct && (
         <section aria-labelledby="plan-usage" className={card}>
           <h2 id="plan-usage" className={heading}>This month&apos;s use</h2>
-          <p className="mt-1 text-sm text-muted">Resets on the 1st of each month. Approving, editing and exporting what is already in your books is never blocked.</p>
+          <p className="mt-1 text-sm text-muted">Resets on the 1st of each month. A limit never stops you approving, editing or exporting what is already in your books.</p>
           <ul className="mt-3 space-y-3">
             {meters.map((m) => (
               <li key={m.key}>
@@ -442,7 +465,7 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-ground p-3 text-sm" data-confirm-cancel="">
             <span>
               Cancel your plan? Nothing more is taken.{" "}
-              {acct?.status === "trialing" ? "Your free trial carries on to its end date." : "You keep it until the end of the time already paid for, then your books become read-only; nothing is deleted."}
+              {acct?.status === "trialing" ? "Your free trial carries on to its end date." : "You keep it until the end of the time already paid for, then your books are read-only for 30 days and then locked; nothing is deleted."}
             </span>
             <button type="button" className={primaryButton} disabled={busy !== null} onClick={() => void cancelPlan()}>
               {busy === "cancel" ? "Cancelling…" : "Yes, cancel"}
@@ -457,9 +480,6 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
             ? "Payment is taken by PayPal: you approve the subscription there, and we never see your card or PayPal login. Prices are plus UK VAT at 20%, added by PayPal. Cancel any time here or in PayPal."
             : `Payment is taken by ${providerName ?? "our payment provider"}; we never see or store your card. Cancel any time from Manage card & invoices.`}
         </p>
-        {paypal && !has && (
-          <p className="mt-1 text-xs text-muted">PayPal takes codes that cut every payment, such as an accountant&apos;s. {choices.includes("stripe") ? "For any other discount code, pay by card." : "For any other discount code, contact us."} Free-month codes go under Redeem a code below.</p>
-        )}
         </>
         )}
       </section>

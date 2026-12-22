@@ -465,7 +465,7 @@ def test_refusals_mention_buying_only_when_payments_are_on(provider: str, buying
     monkeypatch.setenv("PAYMENTS_PROVIDER", provider)
     docs = S.PlanLimit("docs", 50, 50).body()["detail"]
     feeds = S.PlanLimit("bank_feeds", 1, 1).body()["detail"]
-    ended = S.ReadOnly("trial_ended").body()["detail"]
+    ended = S.ReadOnly({"status": "trial_ended"}).body()["detail"]
     assert ("top-up" in docs) is buying and ("Upgrade" in feeds) is buying
     assert ("Choose a plan" in ended) is buying and ("promo code" in ended) is not buying
 

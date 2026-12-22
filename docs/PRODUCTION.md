@@ -198,7 +198,14 @@ check the account shows it, cancel and refund. `PAYMENTS_LIVE=1` also allows liv
 **Accountant referrals.** Run `supabase/migrations/0003_accountant_partners.sql` on the live database before deploying this
 version of the runtime. Commission needs the webhooks' `invoice.paid` and `charge.refunded` events (Stripe) and sale events
 (PayPal); the setup script registers them. Then add accountants in Admin, Accountants. Commission is paid by
-hand (bank transfer, say) and recorded there. On PayPal a discount is sent as a lower price on the subscription.
+hand (bank transfer, say) and recorded there.
+
+A discount lasts the client's first 12 months. PayPal needs a second set of plans for that (`PAYPAL_PLAN_…_INTRO`): run the
+setup script again after deploying this version. It keeps the plans that exist and adds the missing ones. Until then a
+PayPal checkout with a code answers "Prices are not set up in PayPal yet".
+
+**Missed payments.** From this version an account that is not paying is read-only for 30 days and then locked. For accounts
+already in that state, the 30 days start when the migration runs.
 
 After changing a price in Admin, Plans, run the script again with `--live --new-plans`: Admin moves only Stripe's price, not
 PayPal's plans or the portal's list. VAT is added on top of the plan prices by both (PayPal: `PAYPAL_VAT_PERCENT`, 20): right only

@@ -354,11 +354,10 @@ async def test_percent_and_fixed_codes_apply_a_coupon_at_checkout(reg: R.MemoryR
     )
     assert r.status_code == 200, r.text
     coupon = _last("/v1/coupons")
-    assert coupon["percent_off"] == "20" and coupon["duration"] == "once"
+    assert coupon["percent_off"] == "20" and coupon["duration"] == "repeating"  # it has to outlast the free trial
     form = _last("/v1/checkout/sessions")
-    assert form["discounts[0][coupon]"].startswith("coupon_fake") and form["metadata[promo_code]"] == "LAUNCH20"
+    assert form["discounts[0][coupon]"] == coupon["id"] and form["metadata[promo_code]"] == "LAUNCH20"
     assert "allow_promotion_codes" not in form
-    assert reg.codes["LAUNCH20"]["stripe_coupon_id"] == form["discounts[0][coupon]"]
     # counted when the checkout completes
     acc = _acc(reg)
     _post(
@@ -377,7 +376,7 @@ async def test_percent_and_fixed_codes_apply_a_coupon_at_checkout(reg: R.MemoryR
     )
     assert reg.codes["LAUNCH20"]["redeemed_count"] == 1
     await _code(reg, "FIVER", "fixed", 500, duration_months=3)
-    _acc(reg)["stripe_subscription_id"] = None
+    _acc(reg).update(stripe_subscription_id=None, trial_ends_at=S.now() - timedelta(days=1))
     S.forget()
     client.post(
         "/billing/checkout", json={"plan_code": "starter", "interval": "month", "promo_code": "FIVER"}, headers=H

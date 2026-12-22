@@ -21,10 +21,10 @@ const LIMITS: Spec<PlanLimits> = {
 };
 const PLAN: Spec<RtPlan> = { code: true, name: true, price_month_pence: true, price_year_pence: true, limits: LIMITS };
 const ACCOUNT: Spec<RtAccount> = {
-  configured: true, id: true, email: true, display_name: true, plan_code: true, status: true, read_only: true, trial_ends_at: true,
+  configured: true, id: true, email: true, display_name: true, plan_code: true, status: true, read_only: true, locked: true, locks_at: true, trial_ends_at: true,
   comp_until: true, billing_interval: true, current_period_end: true, cancel_at_period_end: true, has_payment_account: true,
   analytics_opt_out: true, own_ai: true, upgrade_url: true, payments_provider: true, payments_providers: true, subscribed: true, limits: LIMITS,
-  accountant: { name: true, firm: true, since: true, discount_percent: true },
+  accountant: { name: true, firm: true, since: true, discount_percent: true, discount_months: true },
   usage: { docs: true, ask: true, invoices: true, bank_feeds: true, users: true, marketplaces: true, autopilot_rules: true, topup_docs_remaining: true, topup_expires_at: true },
 };
 const ACCOUNT_OFF: Spec<RtAccountOff> = { configured: true, detail: true };
@@ -33,7 +33,7 @@ const CANCEL: Spec<CancelResult> = { ok: true, message: true, account: ACCOUNT }
 const REDIRECT: Spec<StripeRedirect> = { url: true };
 const EVENTS: Spec<EventsResult> = { accepted: true, dropped: true };
 const PLAN_LIMIT: Spec<PlanLimitBody> = { code: true, counter: true, limit: true, used: true, upgrade_url: true, detail: true };
-const READ_ONLY: Spec<ReadOnlyBody> = { code: true, status: true, upgrade_url: true, detail: true };
+const READ_ONLY: Spec<ReadOnlyBody> = { code: true, status: true, locked: true, locks_at: true, upgrade_url: true, detail: true };
 
 const ADMIN_ACCOUNT: Spec<AdminAccount> = {
   id: true, email: true, display_name: true, auth_kind: true, auth_subject: true, created_at: true, last_seen_at: true, plan_code: true,

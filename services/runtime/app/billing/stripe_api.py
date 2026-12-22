@@ -269,6 +269,29 @@ class StripeBilling:
         out = await self._call("POST", "/v1/coupons", data, idempotency_key=f"coupon-{code}-{kind}-{value}")
         return str(out["id"])
 
+    async def coupon_lasting(self, code: str, kind: str, value: int, months: int) -> str:
+        """The coupon for a code with a length of its own, made the first time it is needed."""
+        coupon = f"{code}-{value}-{months}M"
+        data = [
+            ("id", coupon),
+            ("name", code),
+            ("metadata[promo_code]", code),
+            *(
+                [("percent_off", str(value))]
+                if kind == "percent"
+                else [("amount_off", str(value)), ("currency", "gbp")]
+            ),
+            ("duration", "repeating"),
+            ("duration_in_months", str(months)),
+        ]
+        try:
+            await self._call("GET", f"/v1/coupons/{coupon}")
+        except StripeError as exc:
+            if exc.status != 404:
+                raise
+            await self._call("POST", "/v1/coupons", data, idempotency_key=f"coupon-{coupon}")
+        return coupon
+
     async def create_product(self, plan_code: str, name: str) -> str:
         out = await self._call(
             "POST",

@@ -14,7 +14,7 @@ write; nothing is reachable from a browser.
 
 | What | Fields | Why | Kept |
 |---|---|---|---|
-| Account | email, display name (from Microsoft or Google), sign-in kind (`personal`/`work`/`google`), the provider's stable account id (Graph `/me` id or Google `sub`), created, last seen (at most hourly), plan, billing status, trial end, comp end, Stripe customer and subscription ids, billing interval, current period end, cancel-at-period-end, country (if known), analytics opt-out, admin notes | to know who has which plan and what they may use | while the account exists; deleted on request (cascades to usage, redemptions and events) |
+| Account | email, display name (from Microsoft or Google), sign-in kind (`personal`/`work`/`google`), the provider's stable account id (Graph `/me` id or Google `sub`), created, last seen (at most hourly), plan, billing status, when a payment was missed or the plan ended, trial end, comp end, Stripe customer and subscription ids, billing interval, current period end, cancel-at-period-end, country (if known), analytics opt-out, admin notes | to know who has which plan and what they may use | while the account exists; deleted on request (cascades to usage, redemptions and events) |
 | Monthly usage | per month: number of AI-read documents, Ask questions, sales invoices and quotes; top-up documents left and their expiry | plan limits | while the account exists |
 | Promo code redemptions | code, account, when | max-redemption counts, one use per account | while the account exists |
 | Accountants (referral partners) | name, firm, sign-in email, the provider's stable account id, commission rate, admin notes | to give them codes and pay them | while they are a partner and as long as the payment records are needed |

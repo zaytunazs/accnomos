@@ -101,7 +101,6 @@ test.describe("signed in", () => {
     const panel = await settingsTab(page, "Plan & billing");
     await expect(panel.getByText(/Payment is taken by PayPal/)).toBeVisible();
     await expect(panel.getByLabel("Promo code (optional)")).toBeVisible();
-    await expect(panel.getByText(/For any other discount code, contact us/)).toBeVisible();
     await expect(panel.getByText(/Stripe/)).toHaveCount(0);
     await panel.getByRole("radio", { name: /Starter/ }).click();
     await panel.getByRole("button", { name: "Subscribe with PayPal" }).click();
@@ -150,7 +149,6 @@ test.describe("signed in", () => {
     await page.goto("/settings#plan-billing");
     await how.getByRole("radio", { name: "PayPal" }).click();
     await expect(panel.getByLabel("Promo code (optional)")).toBeVisible();
-    await expect(panel.getByText(/For any other discount code, pay by card/)).toBeVisible();
     await panel.getByRole("button", { name: "Subscribe with PayPal" }).click();
     await expect.poll(async () => (await sent("/billing/checkout"))[1]).toEqual({ plan_code: "comprehensive", interval: "month", provider: "paypal" });
 
@@ -228,7 +226,7 @@ test.describe("signed in", () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test("an HTTP 402 read_only (trial ended) opens the dialog with a link to choose a plan, and no top-up", async ({ page }) => {
+  test("an HTTP 402 read_only (trial ended) opens the dialog with a link to the plan page, and no top-up", async ({ page }) => {
     await page.route(`${RUNTIME_URL}/books/proposals*`, (route) =>
       route.fulfill({
         status: 402,
@@ -242,13 +240,13 @@ test.describe("signed in", () => {
     await expect(dialog).toContainText("read-only");
     await expect(dialog).toContainText("view and export");
     await expect(dialog.getByRole("button", { name: /Buy 100 documents/ })).toHaveCount(0);
-    await expect(dialog.getByRole("link", { name: "Choose a plan" })).toHaveAttribute("href", "/settings#plan-billing");
+    await expect(dialog.getByRole("link", { name: "Enter a code" })).toHaveAttribute("href", "/settings#plan-billing");
   });
 
   test("a read-only account sees why on Plan & billing", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("accnomos.test.billing", JSON.stringify({ account: { status: "cancelled", read_only: true } })));
     await page.goto("/settings#plan-billing");
-    await expect(page.locator("[data-read-only]")).toContainText("Your plan has been cancelled, so your books are read-only");
+    await expect(page.locator("[data-read-only]")).toContainText("Your plan has ended, so your books are read-only until");
   });
 
   test("billing switched off on the runtime: Plan & billing says so and shows no plans, meters or buttons", async ({ page }) => {

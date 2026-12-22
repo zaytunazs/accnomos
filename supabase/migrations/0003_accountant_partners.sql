@@ -6,10 +6,18 @@
 -- was paid, ex VAT. Lines are never changed: a refund is a negative line, and a payout marks the lines it settled.
 -- Nothing here moves money: an admin pays the accountant and records it.
 --
+-- It also adds `accounts.unpaid_since`: when paying stopped (a missed payment, or a trial or plan that ended). The app is
+-- read-only for 30 days from then and locked after that (services/runtime/app/billing/service.py). Accounts that are
+-- already unpaid when this runs get their 30 days from now.
+--
 -- Row-level security is ON and there are NO policies: only the runtime, with the service-role key, reads and writes.
 --
 -- Run once in the Supabase SQL editor (or `supabase db push`), after 0001 and before the runtime that uses it.
 -- Re-running is safe: every statement is idempotent.
+
+alter table accnomos.accounts add column if not exists unpaid_since timestamptz;
+update accnomos.accounts set unpaid_since = now()
+where unpaid_since is null and status in ('past_due', 'trial_ended', 'cancelled');
 
 create table if not exists accnomos.accountants (
   id                 uuid primary key default gen_random_uuid(),
@@ -93,7 +101,7 @@ returns jsonb language sql stable set search_path = accnomos, pg_temp as $$
   from accountants p
   cross join lateral (
     select count(*) as linked,
-           count(*) filter (where a.status in ('active', 'past_due')) as paying,
+           count(*) filter (where a.status = 'active') as paying,
            count(*) filter (where a.status = 'trialing') as trialing,
            count(*) filter (where a.status = 'comped') as free
     from referrals r join accounts a on a.id = r.account_id

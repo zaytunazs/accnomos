@@ -287,7 +287,7 @@ export interface PromoCode {
   stripe_coupon_id: string | null;
   /** percent/fixed: how many monthly invoices it repeats on (null: the first only, unless `forever`). */
   duration_months: number | null;
-  /** percent/fixed: off every payment. The only discounts PayPal can take. */
+  /** percent/fixed: off every payment. */
   forever: boolean;
   /** An accountant partner's code (Admin, Accountants). */
   accountant_id: string | null;
@@ -338,8 +338,8 @@ export interface CodePatch {
 }
 
 /** What a code gives, in words. */
-export function describeCode(c: Pick<PromoCode, "kind" | "value"> & { forever?: boolean }): string {
-  const every = c.forever ? " every payment" : "";
+export function describeCode(c: Pick<PromoCode, "kind" | "value"> & { forever?: boolean; duration_months?: number | null }): string {
+  const every = c.forever ? " every payment" : c.duration_months ? ` the first ${c.duration_months} month${c.duration_months === 1 ? "" : "s"}` : " the first payment";
   if (c.kind === "percent") return `${c.value}% off${every}`;
   if (c.kind === "fixed") return `£${(c.value / 100).toFixed(2)} off${every}`;
   return `${c.value} month${c.value === 1 ? "" : "s"} free`;

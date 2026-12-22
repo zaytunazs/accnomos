@@ -20,7 +20,7 @@ import time
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from app.ai import chain, providers
@@ -204,16 +204,11 @@ admin_router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 async def require_ai_admin(request: Request) -> str:
-    """The verified caller's email if it is on ADMIN_EMAILS (app/billing/admin.py's list); 401 without a sign-in,
+    """The verified caller's sign-in name if it is on ADMIN_EMAILS (app/billing/admin.py's list); 401 without a sign-in,
     403 otherwise. Unlike the billing admin routes it needs no registry: it reads only this process's state."""
-    from app import identity
-    from app.billing.admin import admin_emails
+    from app.billing.admin import admin_login
 
-    me = await identity.signed_in_identity(request)
-    email = (me.email or "").strip().lower()
-    if not email or email not in admin_emails():
-        raise HTTPException(403, "Admins only")
-    return email
+    return await admin_login(request)
 
 
 class AiStatus(BaseModel):

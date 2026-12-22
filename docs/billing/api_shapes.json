@@ -10,6 +10,8 @@
   "402 read_only": {
     "code": "string",
     "detail": "string",
+    "locked": "boolean",
+    "locks_at": "null",
     "status": "string",
     "upgrade_url": "string"
   },
@@ -38,6 +40,8 @@
       "support": "string",
       "users": "number"
     },
+    "locked": "boolean",
+    "locks_at": "null",
     "own_ai": "boolean",
     "payments_provider": "string",
     "payments_providers": [
@@ -67,6 +71,7 @@
   },
   "GET /account (with an accountant)": {
     "accountant": {
+      "discount_months": "number",
       "discount_percent": "number",
       "firm": "string",
       "name": "string",
@@ -95,6 +100,8 @@
       "support": "string",
       "users": "number"
     },
+    "locked": "boolean",
+    "locks_at": "null",
     "own_ai": "boolean",
     "payments_provider": "string",
     "payments_providers": [
@@ -623,6 +630,8 @@
       "support": "string",
       "users": "number"
     },
+    "locked": "boolean",
+    "locks_at": "null",
     "own_ai": "boolean",
     "payments_provider": "string",
     "payments_providers": [
@@ -921,6 +930,8 @@
       "support": "string",
       "users": "number"
     },
+    "locked": "boolean",
+    "locks_at": "null",
     "own_ai": "boolean",
     "payments_provider": "string",
     "payments_providers": [
@@ -970,6 +981,8 @@
         "support": "string",
         "users": "number"
       },
+      "locked": "boolean",
+      "locks_at": "null",
       "own_ai": "boolean",
       "payments_provider": "string",
       "payments_providers": [
@@ -1031,6 +1044,8 @@
         "support": "string",
         "users": "number"
       },
+      "locked": "boolean",
+      "locks_at": "null",
       "own_ai": "boolean",
       "payments_provider": "string",
       "payments_providers": [

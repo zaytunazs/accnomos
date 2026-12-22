@@ -54,7 +54,7 @@ test("prices: ex VAT, with VAT and the annual saving (2 months free)", () => {
 });
 
 const acct = (over: Partial<RtAccount> = {}): RtAccount => ({
-  configured: true, id: "1", email: "a@b.c", display_name: null, plan_code: "starter", status: "trialing", read_only: false,
+  configured: true, id: "1", email: "a@b.c", display_name: null, plan_code: "starter", status: "trialing", read_only: false, locked: false, locks_at: null,
   trial_ends_at: "2026-12-01T00:00:00Z", comp_until: null, billing_interval: null, current_period_end: null, cancel_at_period_end: false,
   has_payment_account: false, analytics_opt_out: false, accountant: null,
   usage: { docs: 45, ask: 10, invoices: 20, bank_feeds: 1, users: 1, marketplaces: 0, autopilot_rules: 6, topup_docs_remaining: 100, topup_expires_at: "2027-10-01T00:00:00Z" },

@@ -51,7 +51,9 @@ function account(): RtAccount {
     display_name: "Sam",
     plan_code: "comprehensive",
     status,
-    read_only: status === "trial_ended" || status === "cancelled",
+    read_only: ["past_due", "trial_ended", "cancelled"].includes(status),
+    locked: false,
+    locks_at: ["past_due", "trial_ended", "cancelled"].includes(status) ? iso(30) : null,
     trial_ends_at: iso(TRIAL_DAYS - 3),
     comp_until: null,
     billing_interval: null,
@@ -145,7 +147,7 @@ const partnerRow = (p: P, detail: boolean) => {
   const live = clients.filter((c) => !c.ended_at);
   const count = (...s: string[]) => live.filter((c) => s.includes(String(c.status))).length;
   const owed = commissions.filter((c) => !c.paid_out).reduce((t, c) => t + Number(c.amount_pence), 0);
-  const row = { ...rest, linked: live.length, paying: count("active", "past_due"), trialing: count("trialing"), free: count("comped"), owed_pence: owed };
+  const row = { ...rest, linked: live.length, paying: count("active"), trialing: count("trialing"), free: count("comped"), owed_pence: owed };
   return detail ? { accountant: row, codes: p.codes, clients, commissions, payouts: p.payouts } : row;
 };
 
@@ -277,7 +279,7 @@ export async function fakeCall<T>(fullPath: string, method: string, body?: unkno
     const o = offerFor(code);
     if (o.valid) {
       const free = o.kind === "free_months" ? { status: "comped" as const, comp_until: iso(365), plan_code: "ultimate" as const } : {};
-      const linked = saveAccount({ ...free, accountant: { name: String(o.name), firm: String(o.firm), since: iso(0), discount_percent: 25 } });
+      const linked = saveAccount({ ...free, accountant: { name: String(o.name), firm: String(o.firm), since: iso(0), discount_percent: 25, discount_months: 12 } });
       return out({ ok: true, message: "Pat Smith, Smith Books is now your accountant here", code, kind: o.kind, account: linked });
     }
     return out(

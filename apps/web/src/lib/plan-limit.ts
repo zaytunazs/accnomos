@@ -4,8 +4,10 @@
  *
  * Two bodies (services/runtime/app/billing/service.py, `PlanLimit.body` and `ReadOnly.body`):
  *   {code: "plan_limit", counter, limit, used, upgrade_url, detail}  an allowance is used up
- *   {code: "read_only", status, upgrade_url, detail}                 the trial ended or the plan was cancelled
+ *   {code: "read_only", status, locked, locks_at, upgrade_url, detail}
+ *       a payment was missed, or the trial or plan ended: read-only for 30 days, then locked (lib/access.ts)
  */
+import { accessReason, untilLock } from "./access.ts";
 
 // ---- HTTP 402 ----------------------------------------------------------------------------------------------------
 
@@ -24,11 +26,13 @@ export interface PlanLimitBody {
   detail: string | null;
 }
 
-/** 402 `read_only`: the account can view and export but not add or change anything until a plan is chosen. */
+/** 402 `read_only`: the account can view and export but not add or change anything until they pay; `locked`: not even that. */
 export interface ReadOnlyBody {
   code: "read_only";
-  /** trial_ended or cancelled */
+  /** past_due, trial_ended or cancelled */
   status: string | null;
+  locked: boolean;
+  locks_at: string | null;
   upgrade_url: string | null;
   detail: string | null;
 }
@@ -60,7 +64,7 @@ export function parseBillingRefusal(status: number, body: string): BillingRefusa
     return { code: "plan_limit", counter: str(inner.counter), limit: num(inner.limit), used: num(inner.used), upgrade_url: str(inner.upgrade_url), detail: str(inner.detail) };
   }
   if (inner.code === "read_only") {
-    return { code: "read_only", status: str(inner.status), upgrade_url: str(inner.upgrade_url), detail: str(inner.detail) };
+    return { code: "read_only", status: str(inner.status), locked: inner.locked === true, locks_at: str(inner.locks_at), upgrade_url: str(inner.upgrade_url), detail: str(inner.detail) };
   }
   return null;
 }
@@ -86,15 +90,16 @@ const NOTHING_LOST = "Nothing is lost: you can still approve, edit and export ev
 
 /** The dialog's title. */
 export function refusalTitle(info: BillingRefusal): string {
-  if (info.code === "read_only") return info.status === "cancelled" ? "Your plan has been cancelled" : "Your free trial has ended";
+  if (info.code === "read_only") return info.locked ? "Your account is locked" : accessReason(info.status);
   return "You have reached your plan's limit";
 }
 
-/** The friendly sentence the dialog opens with. Never blames the user, never says anything is locked away. */
+/** The friendly sentence the dialog opens with. Never blames the user. */
 export function planLimitMessage(info: BillingRefusal): string {
   if (info.code === "read_only") {
-    const why = info.status === "cancelled" ? "Your plan has been cancelled" : "Your free trial has ended";
-    return `${why}, so your books are read-only. Everything is still there: you can view and export it.`;
+    const why = accessReason(info.status);
+    if (info.locked) return `${why}, so your account is locked. Nothing has been deleted.`;
+    return `${why}, so your books are read-only ${untilLock({ locksAt: info.locks_at })}, then locked. Everything is still there: you can view and export it.`;
   }
   const what = info.counter ? LIMIT_WORDS[info.counter] : undefined;
   if (!what) return `You have reached a limit on your plan. ${NOTHING_LOST}`;

@@ -149,8 +149,8 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-bold">Your account, plan and billing</h2>
         <p>
           To run plans and billing we keep an account registry in a <strong>Supabase</strong> database in a UK or EU region. It holds account
-          details only: your email address, how you signed in (Microsoft or Google) and a stable id from that sign-in, your plan, billing status and
-          trial dates, any promo codes you redeemed, monthly usage counts (documents read, questions asked, invoices created) and notes our
+          details only: your email address, how you signed in (Microsoft or Google) and a stable id from that sign-in, your plan, billing status,
+          trial dates and the date a payment was missed or your plan ended, any promo codes you redeemed, monthly usage counts (documents read, questions asked, invoices created) and notes our
           support team adds when helping you. It never holds your books, documents, receipts, bank lines, financial records, or tokens for other services.
         </p>
         {PAYMENTS && (

@@ -131,6 +131,19 @@ def carried_topup(prev: Row | None, now: datetime) -> tuple[int, datetime | None
     return int(prev.get("topup_docs_remaining") or 0), expires
 
 
+UNPAID = frozenset({"past_due", "trial_ended", "cancelled"})  # not paying: read-only, then locked (service.py)
+
+
+def stamp_unpaid(before: Row, patch: Row) -> Row:
+    """`patch` with `unpaid_since` kept in step with a status change: set when paying stops, kept from one unpaid
+    status to the next, cleared when paying starts again."""
+    if "status" not in patch or "unpaid_since" in patch:
+        return patch
+    since = before.get("unpaid_since")
+    want = (since or _now()) if patch["status"] in UNPAID else None
+    return patch if want == since else {**patch, "unpaid_since": want}
+
+
 def add_months(dt: datetime, months: int) -> datetime:
     y, m = divmod(dt.month - 1 + months, 12)
     year, month = dt.year + y, m + 1
@@ -208,7 +221,8 @@ class Registry(PartnerStore):
         redeemed by this account. Atomic. None when refused."""
 
     @abstractmethod
-    async def redemptions(self, account_id: str) -> list[Row]: ...
+    async def redemptions(self, account_id: str) -> list[Row]:
+        """The codes this account has used, the latest first."""
 
     # admin audit
     @abstractmethod
@@ -440,7 +454,7 @@ class MemoryRegistry(MemoryPartners, Registry):
         acc = self.accounts.get(account_id)
         if acc is None:
             return None
-        acc.update(copy.deepcopy(patch))
+        acc.update(copy.deepcopy(stamp_unpaid(acc, patch)))
         return copy.deepcopy(acc)
 
     async def list_accounts(
@@ -571,7 +585,7 @@ class MemoryRegistry(MemoryPartners, Registry):
         return copy.deepcopy(row)
 
     async def redemptions(self, account_id: str) -> list[Row]:
-        return copy.deepcopy([r for r in self.redeemed if r["account_id"] == account_id])
+        return copy.deepcopy([r for r in reversed(self.redeemed) if r["account_id"] == account_id])
 
     # audit
     async def add_audit(self, admin_email: str, account_id: str | None, action: str, detail: Row) -> None:
@@ -777,6 +791,8 @@ class SupabaseRegistry(SupabasePartners, Registry):
         return found
 
     async def update_account(self, account_id: str, patch: Row) -> Row | None:
+        if "status" in patch and "unpaid_since" not in patch:
+            patch = stamp_unpaid(await self.get_account(account_id) or {}, patch)
         return await self._patch("accounts", [("id", f"eq.{account_id}")], patch)
 
     async def list_accounts(

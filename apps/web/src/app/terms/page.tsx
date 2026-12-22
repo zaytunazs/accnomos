@@ -48,8 +48,13 @@ export default function TermsPage() {
             of the time you have paid for.
           </li>
           <li>
-            If a trial or a plan ends, your books become read-only: you can view and export everything, and we never
-            delete them.
+            If a payment is not made, or a trial or a plan ends, your books become read-only for 30 days: you can view and
+            export everything, and we remind you each time you open the app. After 30 days your account is locked until you
+            pay. A locked account can still export its books, and we never delete them.
+          </li>
+          <li>
+            A discount from an accountant&apos;s code lasts 12 months from your first payment. After that your plan renews at
+            the full price.
           </li>
           <li>These terms do not take away any rights you have by law, including cancellation rights as a consumer.</li>
         </ul>

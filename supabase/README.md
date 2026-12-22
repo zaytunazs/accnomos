@@ -70,7 +70,8 @@ in the runtime host's environment.
    cancelling (at period end) and switching between the three plans' prices.
 5. **Trial emails.** Settings › Billing › Subscriptions and emails: turn on the reminder email **7 days before a free
    trial ends** (Stripe sends it; the runtime sends no email). Trials that end without a card are **paused** by
-   Stripe, which the runtime shows as "Trial ended" (read-only, never deleted).
+   Stripe, which the runtime shows as "Trial ended" (read-only for 30 days, then locked until they
+   choose a plan; never deleted).
 6. **Test it.** `stripe listen --forward-to localhost:8780/billing/stripe/webhook` prints a `whsec_…` for local use.
 
 ## Tables

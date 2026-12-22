@@ -63,7 +63,7 @@ async def _make_code(accountant: Row, admin: str, row: Row, wanted: str | None, 
     if row["kind"] == "percent" and (client := stripe_api.client()) is not None:
         try:
             row["stripe_coupon_id"] = await client.create_coupon(
-                code=code, kind="percent", value=row["value"], duration_months=None, forever=True
+                code=code, kind="percent", value=row["value"], duration_months=row["duration_months"]
             )
         except stripe_api.StripeError as exc:
             raise HTTPException(502, f"Stripe refused the coupon: {exc.message}") from exc
@@ -77,7 +77,7 @@ async def _make_code(accountant: Row, admin: str, row: Row, wanted: str | None, 
 
 async def _new_discount(accountant: Row, admin: str, percent: int, wanted: str | None) -> Row:
     """Give the accountant a discount code; it replaces the one they had (whose subscribers keep their price)."""
-    row = {"kind": "percent", "value": percent, "forever": True}
+    row = {"kind": "percent", "value": percent, "duration_months": partners.DISCOUNT_MONTHS}
     made = await _make_code(accountant, admin, row, wanted, ("", 5))
     old = accountant.get("code")
     await reg().update_accountant(accountant["id"], {"code": made["code"]})
@@ -174,7 +174,7 @@ async def patch(accountant_id: str, body: AccountantPatch, admin: Admin) -> Row:
 
 class PartnerCodeIn(StrictBody):
     kind: Literal["percent", "free_months"]
-    value: int = Field(ge=1, le=100)  # percent off every payment | months free
+    value: int = Field(ge=1, le=100)  # percent off the first 12 months | months free
     plan_code: Literal["starter", "comprehensive", "ultimate"] | None = None  # free months: the plan they get
     max_redemptions: int | None = Field(default=None, ge=1, le=10_000)
     expires_at: datetime | None = None

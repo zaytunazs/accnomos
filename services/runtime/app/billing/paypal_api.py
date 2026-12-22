@@ -53,10 +53,12 @@ Decisions (docs/billing/PLANS_AND_CONTRACT.md):
   * **VAT:** prices are ex VAT; each plan carries `taxes` {`percentage`: `PAYPAL_VAT_PERCENT` (20), `inclusive`:
     false}, so PayPal adds 20% UK VAT on top (Starter £10 + £2). One flat rate: PayPal has no Stripe Tax equivalent,
     so no reverse charge for non-UK business customers. The top-up order carries the 60p VAT as item tax.
-  * **Discount codes** set the subscription's own price, so they must be for every payment (`forever`): PayPal's
-    cycles have to match the plan's, which leaves no room for "the first N months". `custom_id` is then
+  * **Discount codes** set the subscription's own price. A code for every payment (`forever`) changes the REGULAR
+    cycle of the ordinary plan. Any other code is for the first payments only, and PayPal wants the subscription's
+    cycles to match its plan's, so it uses the plan's `_INTRO` twin: a priced TRIAL cycle (PayPal's name for an
+    introductory price), run as many times as the code lasts, then the full price by itself. `custom_id` is then
     `<account id>|<CODE>`, and the code is counted when the subscription is activated.
-  * **Plan ids** come from env, `PAYPAL_PLAN_<STARTER|COMPREHENSIVE|ULTIMATE>_<MONTH|YEAR>` (made once by
+  * **Plan ids** come from env, `PAYPAL_PLAN_<STARTER|COMPREHENSIVE|ULTIMATE>_<MONTH|YEAR>[_INTRO]` (made once by
     `tools/plan_payments_setup.py`), so no Supabase column is added.
   * **Ids are kept in the existing columns:** the PayPal subscription id (`I-…`) in `accounts.stripe_subscription_id`
     (unique, and the code that asks "has a subscription?" works for both). The payer id is not kept: one PayPal
@@ -64,7 +66,8 @@ Decisions (docs/billing/PLANS_AND_CONTRACT.md):
     migration; webhook ids are de-duplicated in the same `stripe_events` table (PayPal's `WH-…` ids cannot clash).
 
 UNVERIFIED (fakes only, nothing has reached PayPal from this module): every answer's exact shape beyond the schema,
-that the sandbox accepts a `start_time` 90 days out or a `plan` override (and applies the plan's VAT to it), that
+that the sandbox accepts a `start_time` 90 days out or a `plan` override (and applies the plan's VAT to it), that an
+override may shorten the introductory cycle, also in a `/revise`, that
 `/revise` to a plan with a different interval is allowed,
 and the PAYMENT.SALE.COMPLETED resource's `billing_agreement_id` (the subscription id; PayPal's sample payloads show
 it, the schema files do not cover webhook resources). See docs/HONESTY.md.
@@ -162,9 +165,14 @@ def settings() -> PayPalSettings:
     )
 
 
-def env_plan(plan_code: str, interval: str) -> str | None:
-    """PAYPAL_PLAN_<PLAN>_<MONTH|YEAR> (e.g. PAYPAL_PLAN_STARTER_MONTH=P-…)."""
-    return os.getenv(f"PAYPAL_PLAN_{plan_code.upper()}_{interval.upper()}", "").strip() or None
+def plan_env(plan_code: str, interval: str, intro: bool = False) -> str:
+    """PAYPAL_PLAN_<PLAN>_<MONTH|YEAR>, with _INTRO for the one that starts with an introductory price."""
+    return f"PAYPAL_PLAN_{plan_code.upper()}_{interval.upper()}{'_INTRO' if intro else ''}"
+
+
+def env_plan(plan_code: str, interval: str, intro: bool = False) -> str | None:
+    """The plan's id (e.g. PAYPAL_PLAN_STARTER_MONTH=P-…)."""
+    return os.getenv(plan_env(plan_code, interval, intro), "").strip() or None
 
 
 def plan_for_id(plan_id: str | None) -> tuple[str, str] | None:
@@ -173,7 +181,7 @@ def plan_for_id(plan_id: str | None) -> tuple[str, str] | None:
         return None
     for code in P.PLAN_CODES:
         for interval in ("month", "year"):
-            if env_plan(code, interval) == plan_id:
+            if plan_id in (env_plan(code, interval), env_plan(code, interval, intro=True)):
                 return code, interval
     return None
 
@@ -191,12 +199,28 @@ def vat_pence(pence: int, percent: str) -> int:
     return int((Decimal(pence) * Decimal(percent) / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def _price_override(pence: int | None) -> dict[str, Any]:
-    """This subscription's own price for every payment, in place of its plan's (our plans have one REGULAR cycle)."""
-    if pence is None:
-        return {}
+@dataclass(frozen=True)
+class Price:
+    """What one subscription pays, ex VAT: `pence` each time; or, when `intro_payments` is not 0, `pence` that many
+    times and `then` after that (on the plan's _INTRO twin)."""
+
+    pence: int
+    intro_payments: int = 0
+    then: int = 0
+
+
+def _cycle(sequence: int, times: int, pence: int) -> dict[str, Any]:
     price = {"fixed_price": {"currency_code": "GBP", "value": value(pence)}}
-    return {"plan": {"billing_cycles": [{"sequence": 1, "total_cycles": 0, "pricing_scheme": price}]}}
+    return {"sequence": sequence, "total_cycles": times, "pricing_scheme": price}
+
+
+def _price_override(price: Price | None) -> dict[str, Any]:
+    """This subscription's own price in place of its plan's."""
+    if price is None:
+        return {}
+    if not price.intro_payments:
+        return {"plan": {"billing_cycles": [_cycle(1, 0, price.pence)]}}
+    return {"plan": {"billing_cycles": [_cycle(1, price.intro_payments, price.pence), _cycle(2, 0, price.then)]}}
 
 
 def split_custom(custom: Any) -> tuple[str, str | None]:
@@ -317,22 +341,23 @@ class PayPalBilling:
         )
         return str(out["id"])
 
-    def plan_body(self, *, product: str, plan_code: str, name: str, interval: str, pence: int) -> dict[str, Any]:
+    def plan_body(
+        self, *, product: str, plan_code: str, name: str, interval: str, pence: int, intro: bool = False
+    ) -> dict[str, Any]:
         """One REGULAR cycle forever, no TRIAL cycle (the trial is ours: see the module docstring), ex VAT with
-        PAYPAL_VAT_PERCENT added on top."""
+        PAYPAL_VAT_PERCENT added on top. `intro`: a year of TRIAL cycles first, at the same price until a subscription
+        sets its own."""
+        frequency = {"interval_unit": INTERVAL_UNIT[interval], "interval_count": 1}
+        year = {**_cycle(1, 12 if interval == "month" else 1, pence), "frequency": frequency, "tenure_type": "TRIAL"}
+        words = ("monthly" if interval == "month" else "yearly") + (", first-year price" if intro else "")
         return {
             "product_id": product,
-            "name": f"Accnomos {name} ({'monthly' if interval == 'month' else 'yearly'})",
+            "name": f"Accnomos {name} ({words})",
             "description": f"Accnomos {name} plan, billed {'monthly' if interval == 'month' else 'yearly'}, ex VAT",
             "status": "ACTIVE",
             "billing_cycles": [
-                {
-                    "frequency": {"interval_unit": INTERVAL_UNIT[interval], "interval_count": 1},
-                    "tenure_type": "REGULAR",
-                    "sequence": 1,
-                    "total_cycles": 0,
-                    "pricing_scheme": {"fixed_price": {"currency_code": "GBP", "value": value(pence)}},
-                }
+                *([year] if intro else []),
+                {**_cycle(2 if intro else 1, 0, pence), "frequency": frequency, "tenure_type": "REGULAR"},
             ],
             "payment_preferences": {
                 "auto_bill_outstanding": True,
@@ -342,11 +367,14 @@ class PayPalBilling:
             "taxes": {"percentage": self.cfg.vat_percent, "inclusive": False},
         }
 
-    async def create_plan(self, *, product: str, plan_code: str, name: str, interval: str, pence: int) -> str:
-        body = self.plan_body(product=product, plan_code=plan_code, name=name, interval=interval, pence=pence)
-        out = await self._call(
-            "POST", "/v1/billing/plans", body, request_id=f"accnomos-plan-{plan_code}-{interval}-{pence}"
+    async def create_plan(
+        self, *, product: str, plan_code: str, name: str, interval: str, pence: int, intro: bool = False
+    ) -> str:
+        body = self.plan_body(
+            product=product, plan_code=plan_code, name=name, interval=interval, pence=pence, intro=intro
         )
+        request_id = f"accnomos-plan-{plan_code}-{interval}-{pence}{'-intro' if intro else ''}"
+        out = await self._call("POST", "/v1/billing/plans", body, request_id=request_id)
         return str(out["id"])
 
     async def has_plan(self, plan_id: str) -> bool:
@@ -389,15 +417,15 @@ class PayPalBilling:
         email: str | None,
         start: int | None,
         code: str | None = None,
-        price_pence: int | None = None,
+        price: Price | None = None,
     ) -> dict[str, Any]:
         """A subscription waiting for the buyer's approval. `start` (unix time) defers the first payment to the end
-        of our trial or comp; `code` and the discounted `price_pence` (ex VAT) for a promo code. Returns PayPal's
+        of our trial or comp; `code` and the discounted `price` for a promo code. Returns PayPal's
         answer; the browser goes to `link(out, "approve")`."""
         body: dict[str, Any] = {
             "plan_id": plan_id,
             "custom_id": f"{account_id}|{code}" if code else account_id,
-            **_price_override(price_pence),
+            **_price_override(price),
             "application_context": self._context("checkout=success", "checkout=cancelled"),
         }
         if start is not None:
@@ -412,15 +440,15 @@ class PayPalBilling:
     async def cancel(self, sub_id: str, reason: str = "Cancelled by the customer in Accnomos") -> None:
         await self._call("POST", f"/v1/billing/subscriptions/{sub_id}/cancel", {"reason": reason[:128]})
 
-    async def revise(self, sub_id: str, plan_id: str, price_pence: int | None = None) -> dict[str, Any]:
+    async def revise(self, sub_id: str, plan_id: str, price: Price | None = None) -> dict[str, Any]:
         """Switch the subscription to another plan; PayPal asks the buyer to approve (`link(out, "approve")`). An
-        earlier discount is dropped unless its `price_pence` for the new plan is given."""
+        earlier discount is dropped unless its `price` for the new plan is given."""
         return await self._call(
             "POST",
             f"/v1/billing/subscriptions/{sub_id}/revise",
             {
                 "plan_id": plan_id,
-                **_price_override(price_pence),
+                **_price_override(price),
                 "application_context": self._context("change=success", "change=cancelled"),
             },
         )

@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from accnomos_connectors.base import Identity
 from app import identity
-from app.billing import fakes, partners, paypal_api, stripe_api
+from app.billing import discounts, fakes, partners, paypal_api, stripe_api
 from app.billing import registry as R
 from app.billing import routes as billing_routes
 from app.billing import service as S
@@ -66,6 +66,7 @@ def reg(monkeypatch: pytest.MonkeyPatch):
     for plan in ("STARTER", "COMPREHENSIVE", "ULTIMATE"):
         for every in ("MONTH", "YEAR"):
             env[f"PAYPAL_PLAN_{plan}_{every}"] = f"P-{plan}-{every}"
+            env[f"PAYPAL_PLAN_{plan}_{every}_INTRO"] = f"P-{plan}-{every}-INTRO"
             env[f"STRIPE_PRICE_{plan}_{every}"] = f"price_{plan.lower()}_{every.lower()}"
     for k in ("BILLING_RETURN_URL", "PAYPAL_BASE", "PAYMENTS_LIVE", "PAYPAL_VAT_PERCENT"):
         monkeypatch.delenv(k, raising=False)
@@ -169,7 +170,7 @@ def test_adding_an_accountant_makes_a_25_percent_code(reg: R.MemoryRegistry, cli
     code = _detail(client, made)["codes"][0]
     assert (code["code"], code["kind"], code["value"], code["active"]) == (made["code"], "percent", 25, True)
     coupon = _stripe_calls("/v1/coupons")[-1]
-    assert (coupon["percent_off"], coupon["duration"]) == ("25", "forever")
+    assert (coupon["percent_off"], coupon["duration"], coupon["duration_in_months"]) == ("25", "repeating", "12")
     assert [r["action"] for r in reg.audit] == ["create_accountant"]
     again = client.post("/admin/accountants", json={"name": "P", "email": PAT.upper()}, headers=A)
     assert again.status_code == 409
@@ -259,22 +260,73 @@ def test_stripe_takes_the_discount_without_typing_it_again(reg: R.MemoryRegistry
     assert session["metadata[promo_code]"] == code and session["discounts[0][coupon]"]
 
 
-def test_paypal_takes_it_as_the_price_of_every_payment(reg: R.MemoryRegistry, client: TestClient):
+def _cycles(body: dict) -> list[tuple[int, str]]:
+    return [
+        (c["total_cycles"], c["pricing_scheme"]["fixed_price"]["value"])
+        for c in sorted(body["plan"]["billing_cycles"], key=lambda c: c["sequence"])
+    ]
+
+
+def _prices(reg: R.MemoryRegistry, plan: str, every: str) -> tuple[str, str]:
+    """(with 25% off, in full), as PayPal is sent them."""
+    full = reg.plans[plan][f"price_{every}_pence"]
+    return paypal_api.value(full - partners.share(full, 25)), paypal_api.value(full)
+
+
+def test_paypal_takes_it_for_twelve_months_and_then_the_full_price(reg: R.MemoryRegistry, client: TestClient):
     code = _accountant(client)["code"]
     ok(_checkout(client, "paypal", promo_code=code))
     body = _paypal_body()
     acc = _account(client)
     assert body["custom_id"] == f"{acc['id']}|{code}" and len(body["custom_id"]) <= 127
-    price = next(p for p in ok(client.get("/plans")) if p["code"] == "starter")["price_month_pence"]
-    want = paypal_api.value(price - partners.share(price, 25))
-    assert body["plan"]["billing_cycles"] == [
-        {
-            "sequence": 1,
-            "total_cycles": 0,
-            "pricing_scheme": {"fixed_price": {"currency_code": "GBP", "value": want}},
-        }
-    ]
+    less, full = _prices(reg, "starter", "month")
+    assert body["plan_id"] == "P-STARTER-MONTH-INTRO" and _cycles(body) == [(12, less), (0, full)]
     assert acc["accountant"]["name"] == "Pat Smith"  # typing it at checkout links too
+
+
+def test_a_yearly_plan_has_one_discounted_payment(reg: R.MemoryRegistry, client: TestClient):
+    _redeem(client, _accountant(client)["code"])
+    ok(_checkout(client, "paypal", interval="year"))
+    less, full = _prices(reg, "starter", "year")
+    assert _paypal_body()["plan_id"] == "P-STARTER-YEAR-INTRO" and _cycles(_paypal_body()) == [(1, less), (0, full)]
+
+
+def test_stripe_gets_twelve_discounted_payments_after_the_trial(reg: R.MemoryRegistry, client: TestClient):
+    """Stripe counts the coupon's months from checkout, so the rest of the trial is added to them."""
+    code = _accountant(client)["code"]
+    acc = _redeem(client, code)["account"]
+    for days, months in ((-1, None), (10, 12), (45, 13)):
+        reg.accounts[acc["id"]].update(trial_ends_at=S.now() + timedelta(days=days), status="trialing")
+        S.forget()
+        fakes.CALLS.clear()
+        ok(_checkout(client, "stripe"))
+        coupon = _stripe_calls("/v1/checkout/sessions")[-1]["discounts[0][coupon]"]
+        if months is None:
+            assert coupon == reg.codes[code]["stripe_coupon_id"]
+        else:
+            assert coupon == f"{code}-25-{months}M" or (months == 12 and coupon == reg.codes[code]["stripe_coupon_id"])
+
+
+def test_coming_back_gives_the_rest_of_the_year_not_a_new_one(reg: R.MemoryRegistry, client: TestClient):
+    made = _accountant(client)
+    acc = _paying(reg, client, made["code"])
+    row = reg.accounts[acc]
+    row.update(status="cancelled", stripe_subscription_id=None, trial_ends_at=S.now() - timedelta(days=400))
+    used = {"code": made["code"], "account_id": acc, "redeemed_at": R.add_months(S.now(), -9) - timedelta(days=1)}
+    reg.redeemed.append(used)
+    S.forget()
+    assert _account(client)["accountant"]["discount_months"] == 3
+    ok(_checkout(client, "paypal"))
+    less, full = _prices(reg, "starter", "month")
+    assert _cycles(_paypal_body()) == [(3, less), (0, full)]
+    ok(_checkout(client, "stripe"))
+    assert _stripe_calls("/v1/checkout/sessions")[-1]["discounts[0][coupon]"] == f"{made['code']}-25-3M"
+    reg.redeemed[-1]["redeemed_at"] = S.now() - timedelta(days=380)
+    assert _account(client)["accountant"]["discount_percent"] is None
+    ok(_checkout(client, "paypal"))
+    assert "plan" not in _paypal_body() or "billing_cycles" not in _paypal_body()["plan"]
+    again = _checkout(client, "paypal", promo_code=made["code"])
+    assert again.status_code == 400 and "already used" in again.json()["detail"]
 
 
 def _activate(client: TestClient, sub_id: str) -> dict:
@@ -290,20 +342,34 @@ def test_paypal_counts_the_code_and_keeps_it_when_the_plan_changes(reg: R.Memory
     sub_id = next(iter(fakes.PAYPAL_STATE["subscriptions"]))
     _activate(client, sub_id)
     assert _account(client)["status"] == "active" and reg.codes[code]["redeemed_count"] == 1
-    ok(client.post("/billing/change-plan", json={"plan_code": "ultimate", "interval": "year"}, headers=CLIENT))
-    price = reg.plans["ultimate"]["price_year_pence"]
-    override = _paypal_body(f"/v1/billing/subscriptions/{sub_id}/revise")["plan"]["billing_cycles"][0]
-    want = paypal_api.value(price - partners.share(price, 25))
-    assert override["pricing_scheme"]["fixed_price"]["value"] == want
+    sub = fakes.PAYPAL_STATE["subscriptions"][sub_id]
+    start = S.now() - timedelta(days=100)  # payments at 0, 1, 2 and 3 months are made; 8 are left
+
+    def change(plan: str, every: str) -> dict:
+        ok(client.post("/billing/change-plan", json={"plan_code": plan, "interval": every}, headers=CLIENT))
+        return _paypal_body(f"/v1/billing/subscriptions/{sub_id}/revise")
+
+    acc = reg.accounts[_account(client)["id"]]
+    acc["trial_ends_at"] = start
+    reg.redeemed[-1]["redeemed_at"] = start
+    sub["start_time"] = start.isoformat()
+    S.forget()
+    sub["billing_info"] = {"next_billing_time": R.add_months(start, 4).isoformat()}
+    body = change("ultimate", "month")
+    less, full = _prices(reg, "ultimate", "month")
+    assert body["plan_id"] == "P-ULTIMATE-MONTH-INTRO" and _cycles(body) == [(8, less), (0, full)]
+    less, full = _prices(reg, "ultimate", "year")
+    assert _cycles(change("ultimate", "year")) == [(1, less), (0, full)]
+    sub["billing_info"] = {"next_billing_time": R.add_months(start, 12).isoformat()}
+    assert change("comprehensive", "month")["plan_id"] == "P-COMPREHENSIVE-MONTH"  # the year is over
 
 
-def test_ordinary_codes_at_paypal_must_be_for_every_payment(reg: R.MemoryRegistry, client: TestClient):
-    for body in ({"code": "ONCE20", "value": 20}, {"code": "ALWAYS20", "value": 20, "forever": True}):
-        ok(client.post("/admin/codes", json={"kind": "percent", **body}, headers=A), 201)
-    refused = _checkout(client, "paypal", promo_code="ONCE20")
-    assert refused.status_code == 400 and "pay by card" in refused.json()["detail"]
-    ok(_checkout(client, "paypal", promo_code="ALWAYS20"))
-    assert "plan" in _paypal_body()
+def test_ordinary_codes_at_paypal(reg: R.MemoryRegistry, client: TestClient):
+    for body in ({"code": "ONCE20"}, {"code": "THREE20", "duration_months": 3}, {"code": "ALWAYS20", "forever": True}):
+        ok(client.post("/admin/codes", json={"kind": "percent", "value": 20, **body}, headers=A), 201)
+    for code, cycles in (("ONCE20", [1, 0]), ("THREE20", [3, 0]), ("ALWAYS20", [0])):
+        ok(_checkout(client, "paypal", promo_code=code))
+        assert [n for n, _ in _cycles(_paypal_body())] == cycles
     free = {"code": "FREE100", "kind": "percent", "value": 100, "forever": True}
     ok(client.post("/admin/codes", json=free, headers=A), 201)
     assert _checkout(client, "paypal", promo_code="FREE100").status_code == 400  # PayPal has no £0 price
@@ -521,7 +587,7 @@ def test_the_account_page_survives_a_registry_failure(reg: R.MemoryRegistry, cli
 
 @pytest.mark.parametrize(("pence", "percent", "want"), [(1000, 25, 750), (999, 25, 749), (1, 50, 0), (2500, 33, 1675)])
 def test_discounted(pence: int, percent: int, want: int):
-    assert partners.discounted(pence, {"kind": "percent", "value": percent}) == want
+    assert discounts.off(pence, {"kind": "percent", "value": percent}) == want
 
 
 def test_the_rest_of_the_trial_is_kept(reg: R.MemoryRegistry, client: TestClient):
@@ -547,3 +613,70 @@ async def test_before_the_migration_there_are_simply_no_accountants(monkeypatch:
     assert seen[0].url.params["ended_at"] == "is.null"
     with pytest.raises(R.RegistryError):
         await db.start_referral("a1", "b1", None)
+
+
+# --------------------------------------------------------------------------- #
+# Not paying: 30 days read-only, then locked until they pay
+# --------------------------------------------------------------------------- #
+
+
+def _missed(reg: R.MemoryRegistry, client: TestClient, days: int, sub: str = "sub_1") -> dict:
+    acc = reg.accounts[_account(client)["id"]]
+    acc.update(status="past_due", stripe_subscription_id=sub, plan_code="starter", plan_interval="month")
+    acc["unpaid_since"] = S.now() - timedelta(days=days)
+    S.forget()
+    return acc
+
+
+def test_a_missed_payment_starts_the_30_days_and_paying_ends_them(reg: R.MemoryRegistry, client: TestClient):
+    acc = _paying(reg, client, _accountant(client)["code"])
+    reg.accounts[acc]["stripe_customer_id"] = "cus_x"
+    _stripe(client, "evt_f", "invoice.payment_failed", {"customer": "cus_x", "subscription": "sub_1"})
+    got = _account(client)
+    assert got["status"] == "past_due" and got["read_only"] is True and got["locked"] is False
+    locks = datetime.fromisoformat(got["locks_at"])
+    assert timedelta(days=29, hours=23) < locks - S.now() <= timedelta(days=30)
+    first = reg.accounts[acc]["unpaid_since"]
+    _stripe(client, "evt_f2", "invoice.payment_failed", {"customer": "cus_x", "subscription": "sub_1"})
+    assert reg.accounts[acc]["unpaid_since"] == first  # a second failed try does not start them again
+    refused = ok(client.post("/books/ask", json={"question": "?"}, headers=CLIENT), 402)
+    assert refused["code"] == "read_only" and refused["locked"] is False
+    assert client.get("/books/periods", headers=CLIENT).status_code != 402  # reading still works
+    sub = {"id": "sub_1", "status": "active", "customer": "cus_x", "metadata": {"account_id": acc}}
+    _stripe(client, "evt_ok", "customer.subscription.updated", sub)
+    got = _account(client)
+    assert (got["status"], got["read_only"], got["locks_at"]) == ("active", False, None)
+    assert reg.accounts[acc]["unpaid_since"] is None
+
+
+def test_after_30_days_only_paying_and_leaving_are_open(reg: R.MemoryRegistry, client: TestClient):
+    _missed(reg, client, 31)
+    got = _account(client)
+    assert got["locked"] is True and got["read_only"] is True
+    refused = ok(client.get("/books/periods", headers=CLIENT), 402)
+    assert refused["code"] == "read_only" and refused["locked"] is True
+    for method, path in (("GET", "/account"), ("GET", "/plans"), ("POST", "/books/export"), ("GET", "/profile")):
+        assert client.request(method, path, headers=CLIENT, json={}).status_code != 402, path
+    assert client.post("/billing/portal", headers=CLIENT).status_code != 402
+
+
+def test_a_lapsed_paypal_plan_is_paid_with_a_new_subscription(reg: R.MemoryRegistry, client: TestClient):
+    acc = _missed(reg, client, 31, "I-OLD")
+    fakes.PAYPAL_STATE["subscriptions"]["I-OLD"] = {"id": "I-OLD", "status": "SUSPENDED"}
+    since = acc["unpaid_since"]
+    ok(_checkout(client, "paypal"))
+    row = reg.accounts[acc["id"]]
+    assert fakes.PAYPAL_STATE["subscriptions"]["I-OLD"]["status"] == "CANCELLED"
+    assert row["stripe_subscription_id"] is None and row["unpaid_since"] == since  # still locked until it is paid
+    new = next(i for i in fakes.PAYPAL_STATE["subscriptions"] if i != "I-OLD")
+    _activate(client, new)
+    assert _account(client)["locked"] is False and _account(client)["status"] == "active"
+
+
+def test_a_failed_paypal_payment_counts_while_paypal_still_retries(reg: R.MemoryRegistry, client: TestClient):
+    ok(_checkout(client, "paypal"))
+    sub = _activate(client, next(iter(fakes.PAYPAL_STATE["subscriptions"])))
+    sub["billing_info"] = {"failed_payments_count": 1, "next_billing_time": "2030-01-01T00:00:00Z"}
+    _paypal(client, "WH-U", "BILLING.SUBSCRIPTION.UPDATED", sub)
+    got = _account(client)
+    assert got["status"] == "past_due" and not str(got["current_period_end"]).startswith("2030")

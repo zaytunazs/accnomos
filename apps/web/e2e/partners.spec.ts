@@ -43,7 +43,7 @@ test.describe("admin", () => {
     await page.getByLabel("Name", { exact: true }).fill("Jo Okafor");
     await page.getByLabel(/^Email they sign in/).fill("jo@okafor.example");
     await page.getByRole("button", { name: "Review" }).click();
-    await expect(page.getByRole("dialog")).toContainText("25% off every payment");
+    await expect(page.getByRole("dialog")).toContainText("25% off their first 12 months");
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Jo Okafor", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/accountant\?id=/);
@@ -113,7 +113,7 @@ test.describe("a client", () => {
   test("follows the link, accepts, and sees the discounted prices; then removes the accountant", async ({ page }) => {
     await seed(page, { account: { payments_provider: "stripe", payments_providers: ["stripe", "paypal"] } });
     await page.goto("/join?code=smith25");
-    await expect(page.locator("[data-join-invite]")).toContainText("Pat Smith, Smith Books invited you: 25% off every payment");
+    await expect(page.locator("[data-join-invite]")).toContainText("Pat Smith, Smith Books invited you: 25% off your first 12 months");
     await shot(page, "client-join");
     await signIn(page);
     await page.goto("/settings#plan-billing");
@@ -122,7 +122,7 @@ test.describe("a client", () => {
     await shot(page, "client-invite");
     expect(await calls(page, "/billing/redeem")).toEqual([]); // nothing is linked before the yes
     await invite.getByRole("button", { name: "Accept the offer" }).click();
-    await expect(page.locator("[data-my-accountant]")).toContainText("25% comes off every payment");
+    await expect(page.locator("[data-my-accountant]")).toContainText("25% comes off your first 12 months");
     await expect(invite).toHaveCount(0);
     expect(await calls(page, "/billing/redeem")).toEqual([{ code: "SMITH25" }]);
     await expect(page.getByRole("radio", { name: /Starter/ })).toContainText("£7.50 a month");

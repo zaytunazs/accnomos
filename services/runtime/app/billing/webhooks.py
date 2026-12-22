@@ -260,6 +260,9 @@ async def _subscription(reg: Registry, sub: dict[str, Any], deleted: bool) -> bo
 #   * CHECKOUT.ORDER.APPROVED for a top-up order (`custom_id` = `topup:<account id>`): captured here, and 100
 #     documents added once the capture is COMPLETED. A second delivery (or an order already captured) adds nothing.
 
+#
+# PayPal keeps a subscription ACTIVE while it retries a payment that failed, so `failed_payments_count` decides.
+
 PAYPAL_STATUS = {"ACTIVE": "active", "SUSPENDED": "past_due"}
 
 
@@ -368,6 +371,9 @@ async def _paypal_subscription(reg: Registry, sub: dict[str, Any]) -> bool:
     if status in ("CANCELLED", "EXPIRED"):
         return await _paypal_ended(reg, sub, expired=status == "EXPIRED")
     ours = PAYPAL_STATUS.get(status)
+    info = sub.get("billing_info") or {}
+    if ours == "active" and int(info.get("failed_payments_count") or 0) > 0:
+        ours = "past_due"
     if not sub_id or ours is None:
         return False  # APPROVAL_PENDING / APPROVED: nothing to mirror yet
     acc = await _paypal_account(reg, sub, sub_id)
@@ -384,8 +390,8 @@ async def _paypal_subscription(reg: Registry, sub: dict[str, Any]) -> bool:
         patch["status"] = ours
     if found := paypal_api.plan_for_id(sub.get("plan_id")):
         patch["plan_code"], patch["billing_interval"] = found
-    if period_end := paypal_api.parse_time((sub.get("billing_info") or {}).get("next_billing_time")):
-        patch["current_period_end"] = period_end
+    if ours == "active" and (period_end := paypal_api.parse_time(info.get("next_billing_time"))):
+        patch["current_period_end"] = period_end  # paid up to then
     if patch["status"] == "active":
         patch["comp_until"] = None
     before = acc.get("status")

@@ -85,7 +85,7 @@ function Body({ account }: { account: AccountInfo }) {
             <label><span className={fieldLabel}>Name</span><input className={`${input} w-full`} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
             <label><span className={fieldLabel}>Firm (optional)</span><input className={`${input} w-full`} value={form.firm} onChange={(e) => set({ firm: e.target.value })} /></label>
             <label><span className={fieldLabel}>Email they sign in to Accnomos with (Microsoft or Google)</span><input type="email" className={`${input} w-full`} value={form.email} onChange={(e) => set({ email: e.target.value })} /></label>
-            <label><span className={fieldLabel}>Discount for their clients, % off every payment (1 to 90)</span><input inputMode="numeric" className={`${input} w-full`} value={form.discount} onChange={(e) => set({ discount: e.target.value })} /></label>
+            <label><span className={fieldLabel}>Discount for their clients, % off the first 12 months (1 to 90)</span><input inputMode="numeric" className={`${input} w-full`} value={form.discount} onChange={(e) => set({ discount: e.target.value })} /></label>
             <label><span className={fieldLabel}>Their commission, % of what clients pay before VAT</span><input inputMode="numeric" className={`${input} w-full`} value={form.commission} onChange={(e) => set({ commission: e.target.value })} /></label>
             <label><span className={fieldLabel}>Code (blank: we make one from their name)</span><input className={`${input} w-full uppercase`} value={form.code} onChange={(e) => set({ code: e.target.value })} /></label>
             <div className="flex gap-2"><button type="submit" className={primaryButton} disabled={!valid}>Review</button><button type="button" className={secondaryButton} onClick={() => setForm(null)}>Cancel</button></div>
@@ -95,7 +95,7 @@ function Body({ account }: { account: AccountInfo }) {
       {pending && (
         <ConfirmDialog
           title="Add accountant"
-          body={<>Add <strong>{pending.name.trim()}</strong> ({pending.email.trim()}). Their clients get {pending.discount}% off every payment, and we owe them {pending.commission}% of what each client pays, before VAT, while the client stays with them.</>}
+          body={<>Add <strong>{pending.name.trim()}</strong> ({pending.email.trim()}). Their clients get {pending.discount}% off their first 12 months, and we owe them {pending.commission}% of what each client pays, before VAT, while the client stays with them.</>}
           confirmLabel="Add"
           onCancel={() => setPending(null)}
           onConfirm={() => create(pending)}

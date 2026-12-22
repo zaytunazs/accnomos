@@ -122,7 +122,7 @@ function Body({ account, data, ask }: { account: AccountInfo; data: AdminAccount
             e.preventDefault();
             ask({
               title: "Replace the discount code",
-              body: <>Make a new code for {discount}% off every payment. {a.code} stops working for new clients; clients who already pay keep their price, and linked clients who haven&apos;t subscribed yet get {discount}%.</>,
+              body: <>Make a new code for {discount}% off the first 12 months. {a.code} stops working for new clients; clients who already have the discount keep what is left of it, and linked clients who haven&apos;t subscribed yet get {discount}%.</>,
               run: () => adminApi.accountantCode(account, a.id, { kind: "percent", value: Number(discount) }),
             });
           }}
