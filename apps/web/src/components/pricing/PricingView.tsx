@@ -84,7 +84,10 @@ export default function PricingView() {
           <strong>Top-ups.</strong> Need more documents in a busy month? {TOPUP_DOCS} extra AI-read documents cost {money(TOPUP_PENCE)}, valid for 12 months, on any plan.
         </p>
         <p>
-          <strong>Nothing is ever locked away.</strong> At a limit, new reading pauses with a friendly note; approving, editing and exporting what is already in your books always works. If a trial ends without a card, your books become read-only and are never deleted.
+          <strong>At a limit, nothing stops.</strong> New reading pauses with a friendly note; approving, editing and exporting what is already in your books still works.
+        </p>
+        <p>
+          <strong>If you stop paying.</strong> When a payment is missed, or a trial or plan ends, your books are read-only for 30 days and we remind you each time you open the app. After that your account is locked until you pay. We never delete your books, and you can still export them.
         </p>
         <p>
           <strong>Your books stay yours.</strong> They live in your own OneDrive; we keep only your account, plan and usage counts.{BUILD_PAYMENTS_PROVIDERS.length ? ` Payment is taken by ${providerNames(BUILD_PAYMENTS_PROVIDERS)}${BUILD_PAYMENTS_PROVIDERS.length > 1 ? ", whichever you choose" : ""}.` : ""}

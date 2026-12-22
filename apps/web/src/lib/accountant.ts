@@ -82,6 +82,31 @@ export function hasSharedClients(accountId: string | null | undefined): boolean 
   return !!accountId && (seenCounts()[accountId] ?? 0) > 0;
 }
 
+const PARTNERS = "accnomos.accountant.partners";
+
+function partnerIds(): string[] {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(PARTNERS) ?? "[]") as unknown;
+    return Array.isArray(raw) ? (raw as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Whether this sign-in is an accountant partner (/accountant/referrals), as last seen: the menu then links the portal. */
+export const isPartner = (accountId: string | null | undefined): boolean => !!accountId && partnerIds().includes(accountId);
+
+export function rememberPartner(accountId: string, yes: boolean): void {
+  if (isPartner(accountId) === yes) return;
+  const ids = partnerIds().filter((x) => x !== accountId);
+  try {
+    window.localStorage.setItem(PARTNERS, JSON.stringify(yes ? [...ids, accountId] : ids));
+  } catch {
+    /* the menu just keeps the link hidden */
+  }
+  window.dispatchEvent(new Event(ACCOUNTANT_EVENT));
+}
+
 /** The runtime headers that point a call at a client's shared folder (none for your own books). */
 export function clientHeaders(c: ClientContext | null): Record<string, string> {
   if (!c) return {};

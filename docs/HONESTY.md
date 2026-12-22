@@ -751,10 +751,10 @@ every sharing call ran against httpx mocks shaped like the Microsoft Learn examp
   Unlike Stripe Tax there is no address-based tax and no reverse charge for business customers outside the UK, and
   Accnomos does not issue its own VAT invoice for a plan payment: the customer has PayPal's receipt only.
 - **Promo codes:** free-month codes work as before (they never touch the provider). Percent and fixed-amount codes are
-  refused at a PayPal checkout with "contact us": a PayPal plan override can only change the price for the whole
-  subscription, not for the first months. Applying one by hand is an admin task outside the app.
+  sent as the subscription's own price: an override of the plan's trial cycle (the first payments) and its regular cycle.
+  PayPal has no £0 price, so a 100% code is refused there.
 - **Cancel:** PayPal cancels at once (it has no cancel-at-period-end), so Accnomos keeps the plan until
-  `current_period_end` (PayPal's `next_billing_time`) and then shows it cancelled (read-only). Subscribing again
+  `current_period_end` (PayPal's `next_billing_time`) and then shows it cancelled (read-only for 30 days, then locked). Subscribing again
   before then starts the new subscription at that date. The admin's "cancel at period end", "resume", "send portal
   link", "apply code" and the user's Stripe summary are still Stripe-only.
 - **Storage:** no Supabase change. The PayPal subscription id is kept in `accounts.stripe_subscription_id` and PayPal
@@ -763,3 +763,11 @@ every sharing call ran against httpx mocks shaped like the Microsoft Learn examp
 - Manage billing opens PayPal's own "automatic payments" page (`paypal.com/myaccount/autopay/`); PayPal has no
   per-merchant customer portal. The top-up is a PayPal order captured by the `CHECKOUT.ORDER.APPROVED` webhook, so a
   top-up shows only once the webhook is set up.
+- **Accountant referrals (22 Dec 2026) are checked against fakes only.** PayPal's price override at sign-up and on a plan
+  change, the 12-month trial cycle and its override, Stripe's coupon lengthened by the rest of a free trial, and the commission read from `invoice.paid`, `charge.refunded` and PayPal's sale
+  webhooks follow the documented shapes and have met neither provider. The migration has run on a local Postgres, not on
+  the live database. Commission is a record of what is owed: Accnomos sends no money and makes no statement or invoice
+  for the accountant.
+- **Missed payments (22 Dec 2026).** Read-only for 30 days, then locked, is enforced by the runtime and tested on fakes.
+  PayPal's `failed_payments_count` is read from the subscription as documented, never from a real failed payment.
+  Someone's files stay in their own OneDrive or Google Drive, so the lock closes Accnomos, not the files.

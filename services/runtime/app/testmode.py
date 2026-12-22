@@ -396,7 +396,7 @@ async def sharing(user: str | None) -> FakeSharingProvider:
         ),
         None,
     )
-    return FakeSharingProvider(s.world, Identity(email=me), own=own)
+    return FakeSharingProvider(s.world, Identity(email=me, login=me), own=own)
 
 
 def tenant() -> str:

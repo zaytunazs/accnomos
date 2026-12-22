@@ -98,7 +98,7 @@ def test_setup_saves_every_id_and_prints_no_secret(reg, env: Path, capsys: pytes
     assert got["A"] == "1" and got["B"] == "2"
     assert got["STRIPE_WEBHOOK_SECRET"].startswith("whsec_") and got["STRIPE_PORTAL_CONFIG"].startswith("bpc_")
     assert got["PAYPAL_WEBHOOK_ID"].startswith("WH-") and got["PAYPAL_PRODUCT_ID"].startswith("PROD-")
-    assert len({v for k, v in got.items() if k.startswith("PAYPAL_PLAN_") and v.startswith("P-FAKE")}) == 6
+    assert len({v for k, v in got.items() if k.startswith("PAYPAL_PLAN_") and v.startswith("P-FAKE")}) == 12
     assert env.stat().st_mode & 0o777 == 0o600
     assert "whsec_" not in "".join(capsys.readouterr())
     assert all(p["stripe_price_month"] and p["stripe_price_year"] for p in reg.plans.values())

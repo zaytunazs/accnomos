@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../widgets/web_only.dart' show webAppBase;
 import 'navigation.dart';
+import 'plan_access.dart';
 import 'store_policy.dart';
 
 /// The web's Settings › Plan & billing page. The app never sells anything
@@ -17,9 +18,10 @@ const planBillingUrl = '$webAppBase/settings#plan-billing';
 ///
 /// * `{"code": "plan_limit", "counter", "limit", "used", "upgrade_url", "detail"}`:
 ///   an allowance is used up;
-/// * `{"code": "read_only", "status", "upgrade_url", "detail"}`: the trial
-///   ended or the plan was cancelled, so the books can be viewed and exported
-///   but nothing added.
+/// * `{"code": "read_only", "status", "locked", "locks_at", "upgrade_url",
+///   "detail"}`: a payment was missed, or the trial or plan ended, so the books
+///   can be viewed and exported but nothing added; after 30 days (`locked`)
+///   nothing opens until they pay (services/plan_access.dart).
 ///
 /// The same bodies the web's `lib/plan-limit.ts` reads.
 class PlanLimitInfo {
@@ -29,6 +31,8 @@ class PlanLimitInfo {
       this.limit,
       this.used,
       this.status,
+      this.locked = false,
+      this.locksAt,
       this.detail});
 
   /// `plan_limit` or `read_only`.
@@ -40,13 +44,34 @@ class PlanLimitInfo {
   final int? limit;
   final int? used;
 
-  /// trial_ended or cancelled (read_only only).
+  /// past_due, trial_ended or cancelled (read_only only).
   final String? status;
+
+  /// The 30 read-only days are over (read_only only).
+  final bool locked;
+
+  /// When read-only turns into locked.
+  final DateTime? locksAt;
 
   /// The runtime's own sentence.
   final String? detail;
 
   bool get readOnly => code == 'read_only';
+
+  static PlanLimitInfo _readOnly(Map<dynamic, dynamic> from) {
+    String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+    return PlanLimitInfo(
+      code: 'read_only',
+      status: text(from['status']),
+      locked: from['locked'] == true,
+      locksAt: DateTime.tryParse(text(from['locks_at']) ?? ''),
+      detail: text(from['detail']),
+    );
+  }
+
+  /// The same news from `GET /account`; null for an account in good standing.
+  static PlanLimitInfo? ofAccount(Map<String, dynamic> account) =>
+      account['read_only'] == true || account['locked'] == true ? _readOnly(account) : null;
 
   /// Null unless [status] is 402 and the body is `plan_limit` or `read_only`.
   static PlanLimitInfo? parse(int status, String body) {
@@ -71,11 +96,7 @@ class PlanLimitInfo {
           detail: text(inner['detail']),
         );
       case 'read_only':
-        return PlanLimitInfo(
-          code: 'read_only',
-          status: text(inner['status']),
-          detail: text(inner['detail']),
-        );
+        return _readOnly(inner);
     }
     return null;
   }
@@ -94,20 +115,41 @@ class PlanLimitInfo {
   static const _nothingLost =
       'Nothing is lost: you can still approve, edit and export everything already in your books.';
 
-  bool get _cancelled => status == 'cancelled';
+  String get _why => switch (status) {
+        'past_due' => 'Your last payment did not go through',
+        'cancelled' => 'Your plan has ended',
+        _ => 'Your free trial has ended',
+      };
 
   /// The dialog's title.
-  String get title => readOnly
-      ? (_cancelled ? 'Your plan has been cancelled' : 'Your free trial has ended')
-      : "You have reached your plan's limit";
+  String get title => !readOnly
+      ? "You have reached your plan's limit"
+      : locked
+          ? 'Your account is locked'
+          : _why;
 
-  /// Friendly, never blaming, and says nothing is locked away. Never mentions
+  /// The button that opens the web's plan page.
+  String get webAction => !readOnly
+      ? 'Manage plan on the web'
+      : status == 'past_due'
+          ? 'Pay on the web'
+          : 'Choose a plan on the web';
+
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June', 'July', //
+    'August', 'September', 'October', 'November', 'December',
+  ];
+
+  /// Friendly, never blaming. Never mentions
   /// buying or a website: [PlanLimitDialog] adds that only where
   /// [StorePolicy.purchaseLinksAllowed].
   String get sentence {
     if (readOnly) {
-      final why = _cancelled ? 'Your plan has been cancelled' : 'Your free trial has ended';
-      return '$why, so your books are read-only. Everything is still there: you can view and export it.';
+      if (locked) return '$_why, so your account is locked. Nothing has been deleted.';
+      final at = locksAt?.toLocal();
+      final until = at == null ? 'for 30 days' : 'until ${at.day} ${_months[at.month - 1]} ${at.year}';
+      return '$_why, so your books are read-only $until, then locked. '
+          'Everything is still there: you can view and export it.';
     }
     final what = _words[counter];
     if (what == null) return 'You have reached a limit on your plan. $_nothingLost';
@@ -132,6 +174,10 @@ class PlanLimit {
 
   static Future<void> show(PlanLimitInfo info, {BuildContext? context}) async {
     last = info;
+    if (info.locked) {
+      PlanAccess.locked.value = info; // its own screen, not a dialog over each refused read
+      return;
+    }
     final ctx = context ?? appNavigatorKey.currentContext;
     if (ctx == null || _showing) return;
     _showing = true;
@@ -166,7 +212,7 @@ class PlanLimitDialog extends StatelessWidget {
     final String? where = !links
         ? null
         : info.readOnly
-            ? 'Choose a plan on the web to carry on adding and changing things.'
+            ? '${info.webAction} to carry on adding and changing things.'
             : 'You can buy 100 more documents or change plan on the web. Usage resets on the 1st of each month.';
     return AlertDialog(
       key: const Key('plan-limit-dialog'),
@@ -201,7 +247,7 @@ class PlanLimitDialog extends StatelessWidget {
                   (u) => launchUrl(u, mode: LaunchMode.externalApplication))(uri);
               if (context.mounted) Navigator.of(context).pop();
             },
-            child: Text(info.readOnly ? 'Choose a plan on the web' : 'Manage plan on the web'),
+            child: Text(info.webAction),
           ),
       ],
     );

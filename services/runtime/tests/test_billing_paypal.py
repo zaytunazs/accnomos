@@ -52,6 +52,7 @@ def reg(monkeypatch: pytest.MonkeyPatch):
         monkeypatch.delenv(k, raising=False)
     for k, v in PLANS.items():
         monkeypatch.setenv(f"PAYPAL_PLAN_{k}", v)
+        monkeypatch.setenv(f"PAYPAL_PLAN_{k}_INTRO", f"{v}-INTRO")
 
     async def no_books(_request) -> dict:
         return {"bank_feeds": 0, "marketplaces": 0, "autopilot_rules": 0, "users": 1}
@@ -227,16 +228,23 @@ def test_subscribe_refuses_a_second_subscription(reg: R.MemoryRegistry, client: 
     assert r.status_code == 409 and "Change plan" in r.json()["detail"]
 
 
-async def test_discount_codes_are_refused_with_paypal_but_free_months_work(reg: R.MemoryRegistry, client: TestClient):
+async def test_a_first_payment_code_is_one_cheaper_payment_and_free_months_work(
+    reg: R.MemoryRegistry, client: TestClient
+):
     await reg.create_code({"code": "TENOFF", "kind": "percent", "value": 10})
     await reg.create_code({"code": "YEARFREE", "kind": "free_months", "value": 12})
     r = client.post(
         "/billing/checkout", json={"plan_code": "starter", "interval": "month", "promo_code": "tenoff"}, headers=H
     )
-    assert r.status_code == 400 and "contact us" in r.json()["detail"]
-    assert _calls("/v1/billing/subscriptions") == []
-    redeemed = client.post("/billing/redeem", json={"code": "TENOFF"}, headers=H).json()
-    assert "PayPal subscription" in redeemed["message"]
+    assert r.status_code == 200, r.text
+    body = _calls("/v1/billing/subscriptions")[-1]
+    first, after = body["plan"]["billing_cycles"]
+    assert body["plan_id"].endswith("INTRO") and first["total_cycles"] == 1 and after["total_cycles"] == 0
+    await reg.create_code({"code": "ALLOFF", "kind": "percent", "value": 100})
+    r = client.post(
+        "/billing/checkout", json={"plan_code": "starter", "interval": "month", "promo_code": "alloff"}, headers=H
+    )
+    assert r.status_code == 400 and "contact us" in r.json()["detail"]  # PayPal has no price of nothing
     free = client.post("/billing/redeem", json={"code": "YEARFREE"}, headers=H).json()
     assert free["ok"] and free["account"]["status"] == "comped"
 

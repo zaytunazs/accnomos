@@ -9,8 +9,9 @@ restarts nothing. It prints the names it saved, never a secret.
 
 Stripe: the products and prices missing from the account (their ids go into the accounts registry, as Admin > Plans >
 "Sync prices to Stripe" does, so SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed), the webhook endpoint
-(STRIPE_WEBHOOK_SECRET) and the Customer Portal settings (STRIPE_PORTAL_CONFIG). PayPal: the product and the six plans
-(PAYPAL_PRODUCT_ID, PAYPAL_PLAN_…) at the registry's prices, with PAYPAL_VAT_PERCENT (20) added on top by PayPal, and
+(STRIPE_WEBHOOK_SECRET) and the Customer Portal settings (STRIPE_PORTAL_CONFIG). PayPal: the product
+and twelve plans, each with and without a first-year price for discount codes (PAYPAL_PRODUCT_ID, PAYPAL_PLAN_…,
+PAYPAL_PLAN_…_INTRO), at the registry's prices with PAYPAL_VAT_PERCENT (20) added on top by PayPal, and
 the webhook (PAYPAL_WEBHOOK_ID).
 
 Running it again keeps what is already there. Stripe shows a webhook's secret only when it is made: `--new-webhook`
@@ -92,19 +93,21 @@ async def paypal(reg: Registry, *, live: bool, api: str, new_plans: bool) -> dic
     wanted = []
     for plan in await reg.list_plans():
         for interval in ("month", "year"):
-            saved = paypal_api.env_plan(plan["code"], interval)
-            if new_plans or not saved or not await client.has_plan(saved):
-                wanted.append((plan, interval))
+            for intro in (False, True):
+                saved = paypal_api.env_plan(plan["code"], interval, intro)
+                if new_plans or not saved or not await client.has_plan(saved):
+                    wanted.append((plan, interval, intro))
     if wanted:
         product = await client.create_product()
         out["PAYPAL_PRODUCT_ID"] = product
-        for plan, interval in wanted:
-            out[f"PAYPAL_PLAN_{plan['code'].upper()}_{interval.upper()}"] = await client.create_plan(
+        for plan, interval, intro in wanted:
+            out[paypal_api.plan_env(plan["code"], interval, intro)] = await client.create_plan(
                 product=product,
                 plan_code=plan["code"],
                 name=plan["name"],
                 interval=interval,
                 pence=int(plan[f"price_{interval}_pence"]),
+                intro=intro,
             )
     out["PAYPAL_WEBHOOK_ID"] = await client.webhook(f"{api}/billing/paypal/webhook")
     return out

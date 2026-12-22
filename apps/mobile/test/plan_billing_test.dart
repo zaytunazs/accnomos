@@ -1,5 +1,7 @@
 import 'package:accnomos_mobile/screens/more_screen.dart';
 import 'package:accnomos_mobile/screens/report_problem_sheet.dart';
+import 'package:accnomos_mobile/screens/locked_screen.dart';
+import 'package:accnomos_mobile/services/plan_access.dart';
 import 'package:accnomos_mobile/services/plan_limit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +32,7 @@ void main() {
       expect(PlanLimitInfo.parse(402, 'not json'), isNull);
     });
 
-    test('the sentences are friendly, name the limit and say nothing is locked', () {
+    test('the sentences are friendly, name the limit, and say when read-only becomes locked', () {
       final docs = PlanLimitInfo.parse(402, limitBody)!;
       expect(docs.sentence, contains("all 50 of this month's AI-read documents"));
       expect(docs.sentence, contains('approve, edit and export'));
@@ -42,8 +44,16 @@ void main() {
       expect(ro.title, 'Your free trial has ended');
       expect(ro.sentence, contains('read-only'));
       expect(const PlanLimitInfo(code: 'read_only', status: 'cancelled').title,
-          'Your plan has been cancelled');
-      for (final i in [docs, ro]) {
+          'Your plan has ended');
+      final missed = PlanLimitInfo.ofAccount(
+          {'read_only': true, 'locked': false, 'status': 'past_due', 'locks_at': '2027-01-21T12:00:00+00:00'})!;
+      expect(missed.title, 'Your last payment did not go through');
+      expect(missed.sentence, contains('read-only until 21 January 2027, then locked'));
+      final gone = PlanLimitInfo.ofAccount({'read_only': true, 'locked': true, 'status': 'past_due'})!;
+      expect(gone.title, 'Your account is locked');
+      expect(gone.sentence, contains('Nothing has been deleted'));
+      expect(PlanLimitInfo.ofAccount({'read_only': false, 'locked': false, 'status': 'active'}), isNull);
+      for (final i in [docs, ro, missed, gone]) {
         expect(i.sentence, isNot(contains('web')));
         expect(i.sentence, isNot(contains('£')));
       }
@@ -111,6 +121,51 @@ void main() {
         expect(find.byKey(const Key('plan-limit-dialog')), findsNothing);
       });
     }
+  });
+
+  group('a missed payment', () {
+    tearDown(() {
+      PlanAccess.fetch = null;
+      PlanAccess.locked.value = null;
+      PlanLimit.last = null;
+    });
+
+    Map<String, dynamic> account({bool locked = false}) =>
+        {'read_only': true, 'locked': locked, 'status': 'past_due', 'locks_at': '2027-01-21T12:00:00+00:00'};
+
+    test('reminds on opening, locks after 30 days and opens again once paid', () async {
+      PlanAccess.fetch = () async => account();
+      await PlanAccess.check();
+      expect(PlanLimit.last?.status, 'past_due');
+      expect(PlanAccess.locked.value, isNull);
+      PlanLimit.last = null;
+      await PlanAccess.check(remind: false);
+      expect(PlanLimit.last, isNull);
+      PlanAccess.fetch = () async => account(locked: true);
+      await PlanAccess.check();
+      expect(PlanAccess.locked.value?.locked, isTrue);
+      PlanAccess.fetch = () async => throw Exception('offline');
+      await PlanAccess.check();
+      expect(PlanAccess.locked.value, isNotNull);
+      PlanAccess.fetch = () async => {'read_only': false, 'locked': false, 'status': 'active'};
+      await PlanAccess.check();
+      expect(PlanAccess.locked.value, isNull);
+    });
+
+    testWidgets('the locked screen opens the web plan page on Android, and says no more on iOS', (tester) async {
+      final info = PlanLimitInfo.ofAccount(account(locked: true))!;
+      Uri? opened;
+      Widget screen(bool links) => MaterialApp(
+          home: LockedScreen(info: info, purchaseLinksAllowed: links, open: (u) async => opened = u));
+      await tester.pumpWidget(screen(true));
+      expect(find.text('Your account is locked'), findsOneWidget);
+      await tester.tap(find.text('Pay on the web'));
+      expect(opened.toString(), 'https://accnomos.com/settings#plan-billing');
+      await tester.pumpWidget(screen(false));
+      expect(find.byKey(const Key('locked-open-web')), findsNothing);
+      expect(find.textContaining('web'), findsNothing);
+      expect(find.byKey(const Key('locked-check')), findsOneWidget);
+    });
   });
 
   test('Plan & billing is left out where the store allows no purchase links', () {

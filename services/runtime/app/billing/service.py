@@ -9,9 +9,12 @@
   past `comp_until`, both become `trial_ended` (read-only); and a plan cancelled with time left (PayPal cancels at
   once, so the subscription id is gone but `cancel_at_period_end` is set) becomes `cancelled` once
   `current_period_end` passes. Each is applied the first time the account is seen after the date.
-* **Limits.** A trial gets Comprehensive's limits; `comped` and paying accounts their `plan_code`'s. `trial_ended` and
-  `cancelled` are read-only. Own-AI requests (the user's own Meta key or their own local model) do not count AI-read
-  documents or Ask questions.
+* **Not paying** (the owner's rule, 22 Dec 2026). When a payment is missed (`past_due`), or a trial or plan ends without
+  one, the books are read-only for `LOCK_AFTER_DAYS` from `unpaid_since`, with a reminder each time the app opens; then
+  the account is locked: only paying, exporting the books, support and settings answer (middleware.py). Nothing is
+  deleted, and a payment opens everything again.
+* **Limits.** A trial gets Comprehensive's limits; `comped` and paying accounts their `plan_code`'s. Own-AI requests
+  (the user's own Meta key or their own local model) do not count AI-read documents or Ask questions.
 * **The meter** rides in a context variable for the request (and any background job it starts), so the document reader
   (app/pipeline.py) charges a document without knowing about billing. No meter: nothing is limited.
 """
@@ -28,14 +31,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from app.billing import payments
+from app.billing import partners, payments
 from app.billing import plans as P
-from app.billing.registry import Registry, Row
+from app.billing.registry import UNPAID, Registry, Row
 
 log = logging.getLogger("accnomos.billing")
 
 STATUSES = ("trialing", "active", "past_due", "trial_ended", "cancelled", "comped")
-READ_ONLY = frozenset({"trial_ended", "cancelled"})
+LOCK_AFTER_DAYS = 30
 TOUCH_EVERY = timedelta(hours=1)
 ACCOUNT_TTL_S = 60.0
 PLANS_TTL_S = 60.0
@@ -112,21 +115,52 @@ class PlanLimit(Exception):
         }
 
 
+def locks_at(acc: Row) -> datetime | None:
+    """When an account that is not paying is locked (it is read-only until then); None while it pays or is free."""
+    since = acc.get("unpaid_since")
+    if acc.get("status") not in UNPAID or not isinstance(since, datetime):
+        return None
+    return since + timedelta(days=LOCK_AFTER_DAYS)
+
+
+def is_locked(acc: Row) -> bool:
+    at = locks_at(acc)
+    return at is not None and at <= now()
+
+
 class ReadOnly(Exception):
-    def __init__(self, status: str) -> None:
-        super().__init__(f"account is read-only ({status})")
-        self.status = status
+    def __init__(self, acc: Row) -> None:
+        self.status = str(acc.get("status"))
+        self.locks_at, self.locked = locks_at(acc), is_locked(acc)
+        super().__init__(f"account is {'locked' if self.locked else 'read-only'} ({self.status})")
 
     def body(self) -> dict[str, Any]:
-        next_step = "Choose a plan" if payments.taking_payments() else "Redeem a promo code (Settings › Plan & billing)"
-        detail = (
-            "Your free trial has ended, so your books are read-only. Everything is still there: you can view and "
-            f"export it. {next_step} to carry on adding and changing things."
-            if self.status == "trial_ended"
-            else "Your subscription has ended, so your books are read-only. Everything is still there: you can view "
-            f"and export it. {next_step} to carry on."
+        why = {
+            "past_due": "Your last payment did not go through",
+            "trial_ended": "Your free trial has ended",
+        }.get(self.status, "Your subscription has ended")
+        next_step = (
+            "Redeem a promo code (Settings › Plan & billing)"
+            if not payments.taking_payments()
+            else "Pay under Settings › Plan & billing"
+            if self.status == "past_due"
+            else "Choose a plan"
         )
-        return {"code": "read_only", "status": self.status, "upgrade_url": upgrade_url(), "detail": detail}
+        if self.locked:
+            detail = f"{why}, so your account is locked. Nothing has been deleted. {next_step} to open it again."
+        else:
+            until = f" until {self.locks_at.day} {self.locks_at:%B %Y}, then locked" if self.locks_at else ""
+            detail = (
+                f"{why}, so your books are read-only{until}. You can view and export them. {next_step} to carry on."
+            )
+        return {
+            "code": "read_only",
+            "status": self.status,
+            "locked": self.locked,
+            "locks_at": self.locks_at.isoformat() if self.locks_at else None,
+            "upgrade_url": upgrade_url(),
+            "detail": detail,
+        }
 
 
 # --------------------------------------------------------------------------- #
@@ -199,6 +233,14 @@ def effective_status(acc: Row, at: datetime) -> str:
     return status
 
 
+def ended_at(acc: Row, status: str) -> datetime | None:
+    """When a trial, free period or plan that has run out did so: the 30 days count from then, however much later the
+    account is next seen."""
+    if status == "cancelled":
+        return acc.get("unpaid_since") or acc.get("current_period_end")
+    return acc.get("comp_until") if acc.get("status") == "comped" else acc.get("trial_ends_at")
+
+
 def paypal_cancelled_patch(acc: Row, at: datetime) -> Row:
     """What a PayPal cancel means here (PayPal ends the subscription at once). Paid-for time is kept: an active plan
     with a future period end keeps going until then (`cancel_at_period_end`; effective_status
@@ -252,6 +294,8 @@ async def ensure_account(reg: Registry, who: Who) -> Row:
     status = effective_status(acc, t)
     if status != acc.get("status"):
         patch["status"] = status
+        if status in UNPAID and (ended := ended_at(acc, status)):
+            patch["unpaid_since"] = ended
     if patch:
         acc = await reg.update_account(acc["id"], patch) or {**acc, **patch}
         if patch.get("status") == "trial_ended":
@@ -442,7 +486,9 @@ async def account_view(reg: Registry, acc: Row, own: bool, gauges: Mapping[str, 
         "display_name": acc.get("display_name"),
         "plan_code": acc.get("plan_code"),
         "status": acc.get("status"),
-        "read_only": acc.get("status") in READ_ONLY,
+        "read_only": acc.get("status") in UNPAID,
+        "locked": is_locked(acc),
+        "locks_at": locks_at(acc),
         "trial_ends_at": acc.get("trial_ends_at"),
         "comp_until": acc.get("comp_until"),
         "billing_interval": acc.get("billing_interval"),
@@ -469,6 +515,7 @@ async def account_view(reg: Registry, acc: Row, own: bool, gauges: Mapping[str, 
         "subscribed": bool(acc.get("stripe_subscription_id")),
         "payments_provider": payments.for_account(acc),
         "payments_providers": list(payments.offered()),
+        "accountant": await partners.client_view(reg, acc),
     }
 
 

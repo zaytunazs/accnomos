@@ -520,7 +520,12 @@ class GraphSharingProvider(_GraphHttp, SharingProvider):
         email = (me.get("mail") or me.get("userPrincipalName") or "").strip().lower()
         if not email:
             raise GraphError(200, "/me has neither mail nor userPrincipalName")
-        return Identity(email=email, name=me.get("displayName") or "", subject=str(me.get("id") or ""))
+        return Identity(
+            email=email,
+            name=me.get("displayName") or "",
+            subject=str(me.get("id") or ""),
+            login=(me.get("userPrincipalName") or "").strip().lower(),  # its domain is verified by the tenant
+        )
 
 
 def _iso(dt: str | None) -> datetime:

@@ -24,9 +24,9 @@ function Body({ account }: { account: Parameters<typeof adminApi.metrics>[0] }) 
         <Stat label="MRR" value={money(m.mrr_pence)} hint="ex VAT, from active subscriptions" />
         <Stat label="Trialing" value={m.trialing} hint={`${m.trials_ending_7d} ending in 7 days`} />
         <Stat label="Active (paying)" value={m.active} />
-        <Stat label="Past due" value={m.past_due} />
+        <Stat label="Past due" value={m.past_due} hint="read-only for 30 days, then locked" />
         <Stat label="Cancelled" value={m.cancelled} />
-        <Stat label="Trial ended" value={m.trial_ended} hint="read-only until they choose a plan" />
+        <Stat label="Trial ended" value={m.trial_ended} hint="read-only for 30 days, then locked" />
         <Stat label="Free access" value={m.comped} />
         <Stat label="All accounts" value={m.total_accounts} />
         <Stat label="Sign-ups, 30 days" value={total30} />

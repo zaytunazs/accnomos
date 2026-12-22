@@ -41,6 +41,8 @@ def handle(request: httpx.Request) -> httpx.Response:
         out = {"id": f"bps_fake{n}", "url": f"https://billing.stripe.test/p/bps_fake{n}"}
     elif path == "/v1/coupons" and method == "POST":
         out = {"id": f"coupon_fake{n}"}
+    elif path.startswith("/v1/coupons/") and method == "GET":
+        return httpx.Response(404, json={"error": {"code": "resource_missing", "message": "No such coupon"}})
     elif path == "/v1/products" and method == "POST":
         out = {"id": f"prod_fake{n}"}
     elif path == "/v1/prices" and method == "POST":

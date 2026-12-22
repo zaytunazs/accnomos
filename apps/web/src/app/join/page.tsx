@@ -1,12 +1,13 @@
 import Link from "next/link";
 import DemoLink from "@/components/marketing/DemoLink";
+import JoinInvite from "@/components/marketing/JoinInvite";
 
 export const metadata = {
   title: "Start your free trial · Accnomos",
   description: "Try Accnomos free for 3 months, no card needed: bookkeeping for UK small businesses.",
 };
 
-/** /join: the short page our social posts link to. What Accnomos is, the free trial, and the demo to look around first. */
+/** /join: the short page our social posts and accountants' links (?code=…) lead to. What Accnomos is, the free trial, and the demo to look around first. */
 export default function JoinPage() {
   const link = "font-bold text-teal-dark underline underline-offset-2 hover:text-teal";
   return (
@@ -17,6 +18,7 @@ export default function JoinPage() {
         bank lines and proposes each entry for you to approve, and code works out the figures. Your books are files in your
         own OneDrive.
       </p>
+      <JoinInvite />
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Link
           href="/connect?next=%2Fsettings%23plan-billing"

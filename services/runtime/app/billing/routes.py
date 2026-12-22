@@ -21,14 +21,14 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app import accounts, identity
-from app.billing import payments, paypal_api, stripe_api
+from app.billing import discounts, partners, payments, paypal_api, stripe_api
 from app.billing import plans as P
 from app.billing import registry as R
 from app.billing import service as S
@@ -118,13 +118,19 @@ async def ensure_customer(reg: Registry, stripe: stripe_api.StripeBilling, acc: 
     return customer
 
 
-async def coupon_for(reg: Registry, stripe: stripe_api.StripeBilling, row: Row) -> str:
+async def coupon_for(reg: Registry, stripe: stripe_api.StripeBilling, row: Row, months: int | None = None) -> str:
     """The Stripe coupon behind a percent/fixed code, created on first use when the admin made the code while Stripe
-    was not configured."""
+    was not configured. `months`: one that lasts so long instead of the code's own time (discounts.stripe_months)."""
+    if months and months != row.get("duration_months"):
+        return await stripe.coupon_lasting(row["code"], row["kind"], int(row["value"]), months)
     if row.get("stripe_coupon_id"):
         return str(row["stripe_coupon_id"])
     coupon = await stripe.create_coupon(
-        code=row["code"], kind=row["kind"], value=int(row["value"]), duration_months=row.get("duration_months")
+        code=row["code"],
+        kind=row["kind"],
+        value=int(row["value"]),
+        duration_months=row.get("duration_months"),
+        forever=bool(row.get("forever")),
     )
     await reg.update_code(row["code"], {"stripe_coupon_id": coupon})
     return coupon
@@ -242,43 +248,86 @@ def trial_end_for(acc: Row, at: datetime) -> int | None:
 @router.post("/billing/checkout", response_model=UrlOut)
 async def checkout(body: CheckoutIn, acc: Account) -> UrlOut:
     reg = require_registry()
-    if acc.get("stripe_subscription_id") and acc.get("status") in ("active", "past_due", "trialing"):
+    missed = acc if _missed_paypal_payment(acc) else None  # a new subscription is how they pay: it takes over
+    if acc.get("stripe_subscription_id") and acc.get("status") in ("active", "past_due", "trialing") and not missed:
         raise HTTPException(409, "You already have a subscription: use Change plan or Manage billing instead")
     provider = provider_or_503(acc, body.provider)
     plan = (await S.plans_by_code(reg)).get(body.plan_code)
     if plan is None or not plan.get("active", True):
         raise HTTPException(400, "That plan is not available")
-    code: str | None = None
+    discount: discounts.Discount | None = None
     if body.promo_code:
-        code = normalise_code(body.promo_code)
-        row = await reg.get_code(code)
+        row = await reg.get_code(normalise_code(body.promo_code))
         if problem := code_problem(row, body.plan_code, S.now()):
             raise HTTPException(400, problem)
         assert row is not None
         if row["kind"] == "free_months":
             raise HTTPException(400, "That code gives free months: redeem it under Billing instead")
+        discount = await discounts.left(reg, acc, row, S.now())
+        if discount is None:
+            raise HTTPException(400, "You have already used that code")
         if isinstance(provider, paypal_api.PayPalBilling):
-            raise HTTPException(400, paypal_discount_note())
-    if isinstance(provider, paypal_api.PayPalBilling):
-        url = await _paypal_checkout(provider, acc, body)
+            _paypal_price(plan, body.interval, discount)  # refused before the client is linked
+        if accountant := await partners.owner_of(reg, row):
+            if problem := await partners.link_problem(reg, acc, accountant):
+                raise HTTPException(400, problem)
+            await partners.link(reg, acc, accountant, row["code"])
     else:
-        url = await _stripe_checkout(reg, provider, acc, plan, body, code)
+        discount = await partners.discount_for(reg, acc)
+    if isinstance(provider, paypal_api.PayPalBilling):
+        url = await _paypal_checkout(provider, acc, plan, body, discount)
+    else:
+        url = await _stripe_checkout(reg, provider, acc, plan, body, discount)
+    if missed:
+        await _drop_missed(reg, missed)
     await S.emit(reg, acc, "checkout_started", {"plan": body.plan_code, "interval": body.interval})
     return UrlOut(url=url)
 
 
-def paypal_discount_note() -> str:
-    how = "pay by card to use it" if "stripe" in payments.offered() else "contact us and we'll apply it for you"
-    return f"Discount codes can't be added to a PayPal subscription here: {how}. Free-month codes work under Billing."
+def _missed_paypal_payment(acc: Row) -> bool:
+    return acc.get("status") == "past_due" and payments.of_subscription(acc.get("stripe_subscription_id")) == "paypal"
 
 
-async def _paypal_checkout(paypal: paypal_api.PayPalBilling, acc: Row, body: CheckoutIn) -> str:
-    plan_id = paypal_api.env_plan(body.plan_code, body.interval)
+async def _drop_missed(reg: Registry, acc: Row) -> None:
+    """End the PayPal subscription whose payment failed, now that the customer is starting a new one. PayPal gives a
+    buyer no way to settle a suspended one, and two must not run side by side. The 30 days are not started again."""
+    old = paypal_api.client()
+    if old is not None:
+        try:
+            await old.cancel(str(acc["stripe_subscription_id"]), "Replaced after a missed payment")
+        except paypal_api.PayPalError as exc:
+            if exc.issue != "SUBSCRIPTION_STATUS_INVALID":  # already ended there
+                raise _paypal_http(exc) from exc
+    patch = {"stripe_subscription_id": None, "status": "cancelled", "cancel_at_period_end": False}
+    await reg.update_account(acc["id"], patch)
+    S.forget(acc)
+
+
+def _paypal_price(plan: Row, interval: str, discount: discounts.Discount | None) -> tuple[str, paypal_api.Price | None]:
+    """(PayPal plan id, the subscription's own price) for a plan with a discount."""
+    try:
+        price = discounts.paypal_price(plan, interval, discount)
+    except ValueError as exc:
+        how = "pay by card to use it" if "stripe" in payments.offered() else "contact us and we'll apply it for you"
+        raise HTTPException(400, f"That code can't be used with PayPal: {how}") from exc
+    plan_id = paypal_api.env_plan(plan["code"], interval, intro=bool(price and price.intro_payments))
     if not plan_id:
         raise HTTPException(503, "Prices are not set up in PayPal yet")
+    return plan_id, price
+
+
+async def _paypal_checkout(
+    paypal: paypal_api.PayPalBilling, acc: Row, plan: Row, body: CheckoutIn, discount: discounts.Discount | None
+) -> str:
+    plan_id, price = _paypal_price(plan, body.interval, discount)
     try:
         out = await paypal.create_subscription(
-            plan_id=plan_id, account_id=acc["id"], email=acc.get("email"), start=trial_end_for(acc, S.now())
+            plan_id=plan_id,
+            account_id=acc["id"],
+            email=acc.get("email"),
+            start=trial_end_for(acc, S.now()),
+            code=discount.row["code"] if discount else None,
+            price=price,
         )
     except paypal_api.PayPalError as exc:
         raise _paypal_http(exc) from exc
@@ -286,17 +335,23 @@ async def _paypal_checkout(paypal: paypal_api.PayPalBilling, acc: Row, body: Che
 
 
 async def _stripe_checkout(
-    reg: Registry, stripe: stripe_api.StripeBilling, acc: Row, plan: Row, body: CheckoutIn, code: str | None
+    reg: Registry,
+    stripe: stripe_api.StripeBilling,
+    acc: Row,
+    plan: Row,
+    body: CheckoutIn,
+    discount: discounts.Discount | None,
 ) -> str:
     price = stripe_api.env_price(body.plan_code, body.interval) or plan.get(f"stripe_price_{body.interval}")
     if not price:
         raise HTTPException(503, "Prices are not set up in Stripe yet")
+    at = S.now()
+    trial_end = trial_end_for(acc, at)
     coupon = None
     try:
-        if code:
-            row = await reg.get_code(code)
-            assert row is not None
-            coupon = await coupon_for(reg, stripe, row)
+        if discount:
+            first = datetime.fromtimestamp(trial_end, UTC) if trial_end else None
+            coupon = await coupon_for(reg, stripe, discount.row, discounts.stripe_months(discount, at, first))
         customer = await ensure_customer(reg, stripe, acc)
         session = await stripe.checkout_subscription(
             customer=customer,
@@ -304,9 +359,9 @@ async def _stripe_checkout(
             price=str(price),
             plan_code=body.plan_code,
             interval=body.interval,
-            trial_end=trial_end_for(acc, S.now()),
+            trial_end=trial_end,
             coupon=coupon,
-            promo_code=code,
+            promo_code=discount.row["code"] if discount else None,
         )
     except stripe_api.StripeError as exc:
         raise _stripe_http(exc) from exc
@@ -347,11 +402,22 @@ async def change_plan(body: ChangePlanIn, acc: Account) -> UrlOut:
         raise HTTPException(400, "You are already on that plan")
     if isinstance(provider, stripe_api.StripeBilling):
         return await portal(acc)
-    plan_id = paypal_api.env_plan(body.plan_code, body.interval)
-    if not plan_id:
+    if not paypal_api.env_plan(body.plan_code, body.interval):
         raise HTTPException(503, "Prices are not set up in PayPal yet")
+    plan = (await S.plans_by_code(reg))[body.plan_code]
     try:
-        out = await provider.revise(str(sub), plan_id)
+        now_at_paypal = await provider.subscription(str(sub))
+        _, code = paypal_api.split_custom(now_at_paypal.get("custom_id"))
+        kept = await reg.get_code(code) if code else None  # PayPal drops the discounted price unless it is sent again
+        if kept and kept.get("plan_codes") and body.plan_code not in kept["plan_codes"]:
+            kept = None
+        began = paypal_api.parse_time(now_at_paypal.get("start_time"))
+        following = paypal_api.parse_time((now_at_paypal.get("billing_info") or {}).get("next_billing_time"))
+        at = max(following or S.now(), began or S.now())  # the first payment at the new price
+        plan_id, price = _paypal_price(
+            plan, body.interval, await discounts.left(reg, acc, kept, at, began) if kept else None
+        )
+        out = await provider.revise(str(sub), plan_id, price)
     except paypal_api.PayPalError as exc:
         raise _paypal_http(exc) from exc
     await S.emit(reg, acc, "plan_change_started", {"plan": body.plan_code, "interval": body.interval})
@@ -436,13 +502,17 @@ class RedeemIn(StrictBody):
 
 
 async def apply_free_months(reg: Registry, acc: Row, row: Row) -> tuple[bool, str, Row]:
-    """Claim a free-months code for `acc` and set `comp_until` (status comped). No Stripe involved."""
+    """Claim a free-months code for `acc` and set `comp_until` (status comped). No Stripe involved. An accountant's
+    code also links the account to them."""
     if acc.get("stripe_subscription_id") and acc.get("status") in ("active", "past_due"):
         return (
             False,
             "You already have a paid plan: contact us and we'll apply the free months to it",
             acc,
         )
+    accountant = await partners.owner_of(reg, row)
+    if accountant and (problem := await partners.link_problem(reg, acc, accountant)):
+        return False, problem, acc
     allowed = row.get("plan_codes") or []
     plan_code = acc.get("plan_code") or P.TRIAL_PLAN
     if allowed and plan_code not in allowed:
@@ -457,10 +527,13 @@ async def apply_free_months(reg: Registry, acc: Row, row: Row) -> tuple[bool, st
     until = add_months(starts, int(row["value"]))
     updated = await reg.update_account(acc["id"], {"status": "comped", "comp_until": until, "plan_code": plan_code})
     S.forget(acc)
+    if accountant:
+        await partners.link(reg, acc, accountant, row["code"])
     months = int(row["value"])
     return (
         True,
-        f"Done: {months} month{'s' if months != 1 else ''} free, until {until.day} {until:%B %Y}",
+        f"Done: {months} month{'s' if months != 1 else ''} free, until {until.day} {until:%B %Y}"
+        + (f". {partners.linked_text(accountant)}" if accountant else ""),
         updated or acc,
     )
 
@@ -474,16 +547,29 @@ async def redeem(body: RedeemIn, request: Request, acc: Account) -> dict[str, An
     if problem := code_problem(row, None, S.now()):
         return {"ok": False, "message": problem, "account": await S.account_view(reg, acc, own, {})}
     assert row is not None
+    accountant = await partners.owner_of(reg, row)
+    if accountant and row["kind"] != "free_months":
+        problem = await partners.link_problem(reg, acc, accountant)
+        if not problem and acc.get("stripe_subscription_id"):
+            problem = "You already have a plan: contact us and we'll add the code to it"
+        if not problem and await discounts.left(reg, acc, row, S.now()) is None:
+            problem = "You have already used that code"
+        if not problem:
+            await partners.link(reg, acc, accountant, code)
+        return {
+            "ok": problem is None,
+            "message": problem
+            or f"{row['value']}% comes off your first {row.get('duration_months')} months when you choose a plan. "
+            f"{partners.linked_text(accountant)}",
+            "code": code,
+            "kind": row["kind"],
+            "account": await S.account_view(reg, acc, own, {}),
+        }
     if row["kind"] != "free_months":
         off = f"{row['value']}% off" if row["kind"] == "percent" else f"£{int(row['value']) / 100:.2f} off"
-        how = (
-            "contact us and we'll apply it to your PayPal subscription"
-            if payments.offered() == ("paypal",)
-            else "choose a plan, pay by card and add it at checkout"
-        )
         return {
             "ok": True,
-            "message": f"Code {code} gives {off}: {how}",
+            "message": f"Code {code} gives {off}: choose a plan and add it at checkout",
             "code": code,
             "kind": row["kind"],
             "account": await S.account_view(reg, acc, own, {}),
