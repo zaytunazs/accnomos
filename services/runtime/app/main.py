@@ -117,7 +117,7 @@ async def health() -> dict:
         "uptime_s": int(time.time() - STARTED),
         "voice": bool(FFMPEG),
         "ai_ok": ai["ok"],
-        "voice_ok": bool(FFMPEG) and stt[0]["configured"],
+        "voice_ok": bool(FFMPEG) and stt[0]["configured"] and voice_answering(),
         "stt": stt,
         "folder_layout": layout.health(),
         "ai": ai,
@@ -137,6 +137,13 @@ def stt_summary() -> list[dict]:
 
     configured = any(p["configured"] for p in stt.describe())
     return [{"name": "server", "label": PUBLIC_AI_NAME, "model": PUBLIC_AI_NAME, "configured": configured}]
+
+
+def voice_answering() -> bool:
+    """Whether the last recording given to the server's speech-to-text got an answer."""
+    from app.ai import stt
+
+    return stt.last_ok()
 
 
 def ai_chain_summary() -> dict:
