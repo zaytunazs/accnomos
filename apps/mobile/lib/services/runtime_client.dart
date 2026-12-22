@@ -1519,6 +1519,11 @@ class RuntimeClient {
   /// `name`, `kind` (company | sole_trader | personal), `exists` and
   /// `features`. One Microsoft account is one profile; the web links several,
   /// this phone shows one at a time (Settings › Switch account).
+  /// `GET /account`: the plan, and whether the books are read-only or locked
+  /// (services/plan_access.dart).
+  Future<Map<String, dynamic>> planAccount() =>
+      _map('GET', '/account', what: 'load your plan');
+
   Future<Map<String, dynamic>> booksProfile() =>
       _map('GET', '/profile', what: 'load the profile');
 

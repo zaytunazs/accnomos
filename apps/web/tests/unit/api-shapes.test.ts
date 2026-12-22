@@ -14,6 +14,7 @@ import {
   readScreenshot, readUserDetail, readUserList,
 } from "../../src/lib/admin.ts";
 import { OPAQUE, OPTIONAL, WIRE } from "../../src/lib/billing-wire.ts";
+import { readAccountant, readAccountantDetail, readAccountants, readOffer, readPartner, readPartnerCode, readPayout } from "../../src/lib/partners.ts";
 import { parseBillingRefusal } from "../../src/lib/plan-limit.ts";
 
 type Shape = string | Shape[] | { [k: string]: Shape };
@@ -112,6 +113,16 @@ const READERS: Record<string, (raw: unknown) => unknown> = {
   "POST /admin/codes": readCode,
   "PATCH /admin/codes/{code}": readCode,
   "GET /admin/plans": readPlans,
+  "GET /admin/accountants": readAccountants,
+  "POST /admin/accountants": readAccountant,
+  "GET /admin/accountants/{id}": readAccountantDetail,
+  "PATCH /admin/accountants/{id}": readAccountant,
+  "POST /admin/accountants/{id}/adjustments": readAccountant,
+  "POST /admin/accountants/{id}/codes": readPartnerCode,
+  "POST /admin/accountants/{id}/payouts": readPayout,
+  "GET /partner": readPartner,
+  "GET /partner (not a partner)": readPartner,
+  "GET /billing/accountant-code/{code}": readOffer,
   "PATCH /admin/plans/{code}": readPlan,
   "GET /admin/audit": readAuditList,
   "GET /admin/analytics": readAnalytics,

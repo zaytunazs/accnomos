@@ -75,8 +75,12 @@ export interface RtAccount {
   display_name: string | null;
   plan_code: PlanCode;
   status: BillingStatus;
-  /** trial_ended or cancelled: everything can be viewed and exported, nothing added. */
+  /** past_due, trial_ended or cancelled: everything can be viewed and exported, nothing added (lib/access.ts). */
   read_only: boolean;
+  /** Read-only for 30 days: only paying, exporting, settings and support still work. */
+  locked: boolean;
+  /** When read-only turns into locked; null for an account in good standing. */
+  locks_at: string | null;
   trial_ends_at: string | null;
   comp_until: string | null;
   billing_interval: BillingInterval | null;
@@ -95,6 +99,18 @@ export interface RtAccount {
   payments_provider: PaymentsProvider;
   /** Everyone the customer can choose to pay through, in the order to show them. */
   payments_providers: PaidProvider[];
+  /** The accountant whose code this account used, while the link lasts (lib/partners.ts). */
+  accountant: RtMyAccountant | null;
+}
+
+export interface RtMyAccountant {
+  name: string;
+  firm: string | null;
+  since: string;
+  /** Off a plan chosen now; null when their code no longer works or its time has been used. */
+  discount_percent: number | null;
+  /** For how many months from the first payment: 12, or what is left for someone coming back. */
+  discount_months: number | null;
 }
 
 /** GET /account when the runtime has no billing set up: every feature is available without limits. */

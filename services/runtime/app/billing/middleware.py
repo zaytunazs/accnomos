@@ -3,8 +3,9 @@
 For a signed-in request (a verified `X-Graph-Token`) when billing is configured:
 
 1. the caller's account is found or registered (app/billing/service.py `ensure_account`);
-2. a `trial_ended` or `cancelled` account gets 402 `{code: "read_only"}` for any write except billing, account,
-   settings, exports, disconnecting and taking access back (`WRITE_OK`);
+2. an account that is not paying (`past_due`, `trial_ended`, `cancelled`) gets 402 `{code: "read_only"}` for any write
+   except billing, account, settings, exports, disconnecting and taking access back (`WRITE_OK`); after 30 days it is
+   locked, and gets the same 402 with `locked: true` for everything but `LOCKED_OK`;
 3. an action whose monthly allowance is used up is refused before it starts: 402 `{code: "plan_limit"}`
    (documents for the scan and upload routes, Ask questions, invoices and quotes);
 4. the request runs with the usage meter set, so the document reader charges each AI read (app/pipeline.py) and the
@@ -44,7 +45,7 @@ WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 # Never metered: health, public pages, billing/account/admin/analytics, the test stand-ins.
 SKIP = re.compile(
-    r"^/(health|plans|account|billing|admin|events|bug-reports|support|public|__test|demo|docs|openapi\.json)(/|$)"
+    r"^/(health|plans|account|billing|admin|partner|events|bug-reports|support|public|__test|demo|docs|openapi\.json)(/|$)"
 )
 
 # Writes a read-only account may still make: settings, exports, disconnecting things, taking access back.
@@ -63,6 +64,10 @@ WRITE_OK = re.compile(
     r"|^/accountant/invitations/[^/]+/revoke$"
     r"|^/accountant/team$"
 )
+
+# All that a locked account can still reach here (paying, the account and support are in SKIP): taking its records away,
+# settings, and an accountant's work in their clients' books.
+LOCKED_OK = re.compile(r"^/(profile|accountant)(/|$)|^/books/export$|^/books/(bankfeeds/[^/]+|ebay)/disconnect$")
 
 # Refused up front when the month's allowance is used up.
 PRECHECK: list[tuple[str, re.Pattern[str], str]] = [
@@ -174,9 +179,11 @@ class BillingMiddleware:
         return S.Meter(reg=reg, account=acc, limits=S.limits_for(acc, plans), own_ai=S.own_ai(headers))
 
     async def _refusal(self, meter: S.Meter, method: str, path: str) -> dict[str, Any] | None:
-        status = meter.account.get("status")
-        if method in WRITES and status in S.READ_ONLY and not WRITE_OK.search(path):
-            return S.ReadOnly(str(status)).body()
+        acc = meter.account
+        if S.is_locked(acc) and not LOCKED_OK.search(path):
+            return S.ReadOnly(acc).body()
+        if method in WRITES and acc.get("status") in R.UNPAID and not WRITE_OK.search(path):
+            return S.ReadOnly(acc).body()
         for counter in match(PRECHECK, method, path):
             try:
                 await meter.precheck(counter)

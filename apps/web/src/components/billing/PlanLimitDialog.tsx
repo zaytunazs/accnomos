@@ -4,16 +4,18 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Modal, { primaryButton, secondaryButton } from "@/components/invoices/Modal";
 import { useAccount } from "@/components/jobs/useAccount";
+import { useAccess } from "./useAccess";
 import { billingApi } from "@/lib/billing-api";
 import { TOPUP_DOCS, TOPUP_PENCE, money } from "@/lib/billing";
 import { PLAN_LIMIT_EVENT, currentPlanLimit, dismissPlanLimit, planLimitMessage, refusalTitle, topUpHelps, type BillingRefusal } from "@/lib/plan-limit";
+import { accessAction } from "@/lib/access";
 import { track } from "@/lib/analytics";
 import { PAY_WITH, payChoices, type PaidProvider } from "@/lib/payments";
 
 /**
  * The one dialog for HTTP 402 (lib/plan-limit.ts handlePlanLimit, called from lib/runtime.ts for every failed call):
- * `plan_limit` offers a top-up (documents only) or an upgrade; `read_only` (trial ended, plan cancelled) offers a
- * plan. Friendly either way; nothing already in the books is ever locked away.
+ * `plan_limit` offers a top-up (documents only) or an upgrade; `read_only` (a missed payment, or the trial or
+ * plan ended) offers to pay. A locked account has its own page instead (LockedPanel.tsx).
  */
 export default function PlanLimitDialog() {
   const account = useAccount();
@@ -47,7 +49,9 @@ export default function PlanLimitDialog() {
     return () => window.removeEventListener(PLAN_LIMIT_EVENT, on);
   }, []);
 
-  if (!info) return null;
+  const { reminding } = useAccess();
+  // A locked account has its page, and the reminder on open already says the same as read_only.
+  if (!info || (info.code === "read_only" && (info.locked || reminding))) return null;
 
   async function topUp(provider?: PaidProvider) {
     if (!account) return;
@@ -69,7 +73,7 @@ export default function PlanLimitDialog() {
         <p className="mt-3 text-[15px] leading-7 text-ink">{planLimitMessage(info)}</p>
         {info.code === "read_only" && (
           <p className="mt-2 text-sm text-muted">
-            {pays ? "Choose a plan to carry on adding and changing things." : "Redeem a promo code under Plan & billing to carry on adding and changing things."}
+            {pays ? `${info.status === "past_due" ? "Pay" : "Choose a plan"} to carry on adding and changing things.` : "Redeem a promo code under Plan & billing to carry on adding and changing things."}
           </p>
         )}
         {info.code === "plan_limit" && (
@@ -90,7 +94,7 @@ export default function PlanLimitDialog() {
               </button>
             ))}
           <Link href="/settings#plan-billing" onClick={() => setInfo(null)} className={`${pays && topUpHelps(info) ? secondaryButton : primaryButton} inline-flex items-center`}>
-            {info.code === "read_only" ? "Choose a plan" : pays ? "Upgrade or change plan" : "See your plan"}
+            {info.code === "read_only" ? accessAction({ status: info.status ?? "", pays }) : pays ? "Upgrade or change plan" : "See your plan"}
           </Link>
           <button type="button" className={secondaryButton} onClick={() => setInfo(null)}>
             Not now

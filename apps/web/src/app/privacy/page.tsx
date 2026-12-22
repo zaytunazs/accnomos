@@ -149,8 +149,8 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-bold">Your account, plan and billing</h2>
         <p>
           To run plans and billing we keep an account registry in a <strong>Supabase</strong> database in a UK or EU region. It holds account
-          details only: your email address, how you signed in (Microsoft or Google) and a stable id from that sign-in, your plan, billing status and
-          trial dates, any promo codes you redeemed, monthly usage counts (documents read, questions asked, invoices created) and notes our
+          details only: your email address, how you signed in (Microsoft or Google) and a stable id from that sign-in, your plan, billing status,
+          trial dates and the date a payment was missed or your plan ended, any promo codes you redeemed, monthly usage counts (documents read, questions asked, invoices created) and notes our
           support team adds when helping you. It never holds your books, documents, receipts, bank lines, financial records, or tokens for other services.
         </p>
         {PAYMENTS && (
@@ -163,6 +163,13 @@ export default function PrivacyPage() {
               ` With Stripe, you pay by card on Stripe's own checkout page. Stripe holds your card and payment history; we never see or store a card number. Stripe tells us your plan and payment status, and we keep a copy of that status in the registry.`}
           </p>
         )}
+        <p>
+          <strong>Accountants who refer clients.</strong> If you accept an accountant&apos;s code, we keep a record that you are their client. While that
+          lasts, the accountant can see your name, email address, plan and whether you are in a trial, on free months or paying, and what you paid for
+          your plan before VAT, because we pay them a share of it. They never see your books this way. You can remove them at any time under Settings, Plan &amp; billing;
+          they then see only your name and email, the dates and the payments that already earned them a share. For the accountants themselves we keep their name, firm, sign-in
+          email address, codes, and what we owe and have paid them.
+        </p>
         <p>
           <strong>Problem reports.</strong> If you use Report a problem, we keep your message, the page you were on, the app version, your browser or
           phone type and a screenshot only if you choose to attach one, until the report is closed and for 12 months after.

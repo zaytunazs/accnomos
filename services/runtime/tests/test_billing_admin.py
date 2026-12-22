@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from starlette.applications import Starlette
 from starlette.routing import Route
 
+from accnomos_connectors.base import Identity
+from app import identity
 from app.billing import analytics, fakes, middleware, sentry, stripe_api
 from app.billing import plans as P
 from app.billing import registry as R
@@ -436,3 +438,19 @@ def test_sentry_scrubber_strips_request_and_redacts_patterns():
 def test_sentry_off_without_dsn(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("SENTRY_DSN", raising=False)
     assert sentry.init() is False
+
+
+def test_admin_goes_by_the_sign_in_name_not_the_profile_email(reg, client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    """A work tenant's administrator can give any account a profile email that is on ADMIN_EMAILS."""
+    who = {
+        "impostor": Identity(email=BOSS, subject="oid-9", login="mallory@evil.example"),
+        "unverified": Identity(email=BOSS, subject="oid-8", login=""),
+        "boss": Identity(email="someone.else@accnomos.example", subject="oid-1", login=BOSS.upper()),
+    }
+
+    async def verified(token: str, hint: str | None = None, kind: str | None = None) -> Identity:
+        return who[token]
+
+    monkeypatch.setattr(identity, "verified_identity", verified)
+    got = {n: client.get("/admin/metrics", headers={"X-Graph-Token": n}).status_code for n in who}
+    assert got == {"impostor": 403, "unverified": 403, "boss": 200}

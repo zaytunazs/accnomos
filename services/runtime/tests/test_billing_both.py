@@ -40,6 +40,7 @@ def reg(monkeypatch: pytest.MonkeyPatch):
         "PAYPAL_CLIENT_SECRET": "sandbox-secret",
         "PAYPAL_WEBHOOK_ID": "WH-OURS",
         "PAYPAL_PLAN_STARTER_MONTH": "P-STARTER-M",
+        "PAYPAL_PLAN_STARTER_MONTH_INTRO": "P-STARTER-M-INTRO",
         "PAYPAL_PLAN_ULTIMATE_MONTH": "P-ULT-M",
         "ACCNOMOS_WEB_URL": "https://app.accnomos.example",
         "ADMIN_EMAILS": BOSS,
@@ -171,11 +172,16 @@ def test_the_customer_picks_at_checkout_and_for_a_top_up(reg: R.MemoryRegistry, 
     assert acc["has_payment_account"] is True and acc["subscribed"] is False
 
 
-async def test_a_discount_code_points_to_paying_by_card(reg: R.MemoryRegistry, client: TestClient):
+async def test_a_discount_code_works_with_both_but_a_price_of_nothing_only_by_card(
+    reg: R.MemoryRegistry, client: TestClient
+):
     await reg.create_code({"code": "TENOFF", "kind": "percent", "value": 10})
     r = client.post("/billing/checkout", json={**CHECKOUT, "provider": "paypal", "promo_code": "TENOFF"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert "at checkout" in client.post("/billing/redeem", json={"code": "TENOFF"}, headers=H).json()["message"]
+    await reg.create_code({"code": "ALLOFF", "kind": "percent", "value": 100})
+    r = client.post("/billing/checkout", json={**CHECKOUT, "provider": "paypal", "promo_code": "ALLOFF"}, headers=H)
     assert r.status_code == 400 and "pay by card" in r.json()["detail"]
-    assert "pay by card" in client.post("/billing/redeem", json={"code": "TENOFF"}, headers=H).json()["message"]
     r = client.post("/billing/checkout", json={**CHECKOUT, "provider": "stripe", "promo_code": "TENOFF"}, headers=H)
     assert r.status_code == 200
 

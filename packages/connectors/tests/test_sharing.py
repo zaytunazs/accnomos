@@ -169,11 +169,16 @@ async def test_books_root_work_never_creates_the_folder():
         await _sharing(handler).books_root("work")
 
 
-async def test_whoami_prefers_mail_then_upn():
-    def handler(req: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"mail": None, "userPrincipalName": "Ana@Firm.example", "displayName": "Ana"})
+@pytest.mark.parametrize(
+    ("mail", "email"), [(None, "ana@firm.example"), ("Contact@Any.example", "contact@any.example")]
+)
+async def test_whoami_prefers_mail_then_upn(mail: str | None, email: str):
+    """`login` is always the sign-in name: a tenant can set `mail` to an address that is not theirs."""
 
-    assert await _sharing(handler).whoami() == Identity(email="ana@firm.example", name="Ana")
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"mail": mail, "userPrincipalName": "Ana@Firm.example", "displayName": "Ana"})
+
+    assert await _sharing(handler).whoami() == Identity(email=email, name="Ana", login="ana@firm.example")
 
 
 async def test_unsafe_ids_are_refused_before_any_call():

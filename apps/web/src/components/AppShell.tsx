@@ -3,12 +3,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 import AiSidebarLabel from "./AiSidebarLabel";
 import ClientBanner from "./accountant/ClientBanner";
 import AppFooter from "./AppFooter";
 import AppNav from "./AppNav";
 import BankFeedOnOpen from "./bank/BankFeedOnOpen";
 import LazyDialogs from "./billing/LazyDialogs";
+import { useAccess } from "./billing/useAccess";
 import DemoBanner from "./DemoBanner";
 import MonthlyBackup from "./files/MonthlyBackup";
 import DemoBar, { DemoMenu, NotInDemo } from "./demo/DemoBar";
@@ -17,17 +19,26 @@ import TopBar, { LogoMark } from "./TopBar";
 import Assistant from "./assistant/Assistant";
 import { ServiceStrip, VersionStrip } from "./StatusStrips";
 import { getClientContext, onClientContextChange } from "@/lib/accountant";
+import { openWhenLocked } from "@/lib/access";
+import { demoSession } from "@/lib/demo";
 import { useSignedIn } from "@/lib/signed-in";
 
-/** /accountant, while no client's books are open in this tab: the accountant portal's own shell. */
-function useAccountantShell(path: string): boolean {
+// The notices about a missed payment (and the API client they need) load after the page.
+const AccessNotice = dynamic(() => import("./billing/AccessNotice"), { ssr: false });
+const LockedPanel = dynamic(() => import("./billing/LockedPanel"), { ssr: false });
+
+/** A client's books are open in this tab (an accountant's visit). */
+function useClientOpen(): boolean {
   const [client, setClient] = useState(false);
   useEffect(() => {
     queueMicrotask(() => setClient(getClientContext() !== null));
     return onClientContextChange(() => setClient(getClientContext() !== null));
   }, []);
-  return (path === "/accountant" || path.startsWith("/accountant/")) && !client;
+  return client;
 }
+
+/** /accountant, while no client's books are open in this tab: the accountant portal's own shell. */
+const isAccountantPath = (path: string) => path === "/accountant" || path.startsWith("/accountant/");
 
 /**
  * The accountant portal's minimal bar: the logo, "Accountant portal", and the accountant's name, email and sign out.
@@ -71,12 +82,19 @@ function AccountantBar() {
 export default function AppShell({ children, routes }: { children: ReactNode; routes: string[] }) {
   const path = usePathname() ?? "/";
   const signedIn = useSignedIn(path);
-  const accountant = useAccountantShell(path);
+  const client = useClientOpen();
+  const accountant = isAccountantPath(path) && !client;
   // Before the client check, the probe in layout.tsx has already marked <html data-signed-in>: globals.css hides
   // the signed-out chrome ([data-signed-out-chrome]) for a signed-in device, so nothing flashes.
   const signedOutChrome = signedIn !== true && !accountant;
   // Signed in, 1280 px and wider: TopBar's dark-teal sidebar is fixed at the left; the whole frame moves over by its width.
   const sidebar = signedIn === true && !accountant;
+
+  // The person's own books: after a missed payment they are read-only, then locked (lib/access.ts). A demo, the admin
+  // pages and a client's books have nothing to do with their own plan.
+  const { access } = useAccess();
+  const own = signedIn === true && !accountant && !client && !path.startsWith("/admin") && !demoSession();
+  const locked = own && access?.locked === true;
 
   // The footer sits after <main>, not in it, so it is the page's contentinfo landmark.
   const main = (
@@ -85,11 +103,11 @@ export default function AppShell({ children, routes }: { children: ReactNode; ro
     // and the footer can always be scrolled clear of them; globals.css gives focus the same clearance.
     <div className="flex min-w-0 flex-1 flex-col px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 min-[900px]:py-8 min-[900px]:pb-8">
       <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-3xl xl:max-w-6xl">{children}</div>
+        <div className="mx-auto w-full max-w-3xl xl:max-w-6xl">{locked && !openWhenLocked(path) ? <LockedPanel access={access} /> : children}</div>
       </main>
       {/* "Talk to Accnomos": voice or chat from any signed-in or demo page (components/assistant). Fixed on screen, but
           before the footer in the tab order, so a keyboard user meets it before the page ends. */}
-      {signedIn === true && !accountant && <Assistant />}
+      {signedIn === true && !accountant && !locked && <Assistant />}
       <AppFooter />
     </div>
   );
@@ -99,6 +117,7 @@ export default function AppShell({ children, routes }: { children: ReactNode; ro
       <DemoBar />
       <DemoBanner />
       {signedIn === true && <LazyDialogs />}
+      {own && <AccessNotice />}
       <ClientBanner />
       <MonthlyBackup />
       <BankFeedOnOpen />

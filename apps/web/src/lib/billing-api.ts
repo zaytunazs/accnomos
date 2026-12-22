@@ -15,6 +15,10 @@ import {
   readScreenshot, readUserDetail, readUserList,
   type AdminAction, type AdminUserPatch, type BugStatus, type CodeCreate, type CodePatch, type PlanPatch,
 } from "./admin";
+import {
+  readAccountant, readAccountantDetail, readAccountants, readOffer, readPartner, readPartnerCode, readPayout,
+  type AccountantCreate, type AccountantPatch, type CodeOffer, type PartnerCodeCreate,
+} from "./partners";
 import type { TrackEvent } from "./analytics-core";
 
 type Init = { method?: string; body?: unknown };
@@ -52,6 +56,27 @@ export async function fetchPlans(): Promise<RtPlan[] | null> {
   }
 }
 
+/** GET /billing/accountant-code/{code}: public. Whose invite it is, or null when it is no accountant's usable code. */
+export async function accountantOffer(code: string): Promise<CodeOffer | null> {
+  const path = `/billing/accountant-code/${encodeURIComponent(code)}`;
+  let raw: unknown;
+  if (process.env.NEXT_PUBLIC_TEST_MODE === "1") {
+    raw = await (await import("./billing-fake")).fakeCall(path, "GET");
+  } else {
+    const res = await fetch(`${RUNTIME_URL}${path}`);
+    if (!res.ok) throw new Error(`The code could not be checked (status ${res.status})`);
+    raw = await res.json();
+  }
+  const offer = readOffer(raw);
+  return offer.valid ? offer : null;
+}
+
+/** The accountant's own page (/accountant/referrals). */
+export const partnerApi = {
+  me: async (a: AccountInfo) => readPartner(await rt<unknown>(a, "/partner")),
+  endClient: (a: AccountInfo, accountId: string) => rt<{ ok: boolean }>(a, `/partner/clients/${encodeURIComponent(accountId)}/end`, { method: "POST" }),
+};
+
 export const billingApi = {
   /** GET /account: `{configured: false}` when the runtime has no billing (then the plan UI stays out of the way). */
   account: (a: AccountInfo) => rt<RtAccountAnswer>(a, "/account"),
@@ -66,6 +91,8 @@ export const billingApi = {
   /** Stops renewing; the plan runs to the end of the time paid for. */
   cancel: (a: AccountInfo) => rt<CancelResult>(a, "/billing/cancel", { method: "POST" }),
   redeem: (a: AccountInfo, code: string) => rt<RedeemResult>(a, "/billing/redeem", { method: "POST", body: { code } }),
+  /** The client ends the link to their accountant. */
+  removeAccountant: (a: AccountInfo) => rt<RtAccount>(a, "/billing/accountant/remove", { method: "POST" }),
   topup: (a: AccountInfo, provider?: PaidProvider) =>
     rt<{ url: string }>(a, "/billing/topup", { method: "POST", ...(provider ? { body: { provider } } : {}) }),
 };
@@ -95,6 +122,8 @@ export const supportApi = {
 /** The runtime's batch size (services/runtime/app/billing/analytics.py MAX_BATCH). */
 export const MAX_EVENTS = 20;
 
+const accountantPath = (id: string) => `/admin/accountants/${encodeURIComponent(id)}`;
+
 export const adminApi = {
   metrics: async (a: AccountInfo) => readMetrics(await rt<unknown>(a, "/admin/metrics")),
   users: async (a: AccountInfo, p: { q?: string; plan?: string; status?: string; page?: number }) => readUserList(await rt<unknown>(a, `/admin/users${q(p)}`)),
@@ -106,6 +135,19 @@ export const adminApi = {
   createCode: async (a: AccountInfo, body: CodeCreate) => readCode(await rt<unknown>(a, "/admin/codes", { method: "POST", body })),
   patchCode: async (a: AccountInfo, code: string, body: CodePatch) =>
     readCode(await rt<unknown>(a, `/admin/codes/${encodeURIComponent(code)}`, { method: "PATCH", body })),
+  accountants: async (a: AccountInfo) => readAccountants(await rt<unknown>(a, "/admin/accountants")),
+  accountant: async (a: AccountInfo, id: string) => readAccountantDetail(await rt<unknown>(a, accountantPath(id))),
+  createAccountant: async (a: AccountInfo, body: AccountantCreate) => readAccountant(await rt<unknown>(a, "/admin/accountants", { method: "POST", body })),
+  patchAccountant: async (a: AccountInfo, id: string, body: AccountantPatch) => readAccountant(await rt<unknown>(a, accountantPath(id), { method: "PATCH", body })),
+  accountantCode: async (a: AccountInfo, id: string, body: PartnerCodeCreate) => readPartnerCode(await rt<unknown>(a, `${accountantPath(id)}/codes`, { method: "POST", body })),
+  linkClient: (a: AccountInfo, id: string, client: string) => rt<{ ok: boolean }>(a, `${accountantPath(id)}/clients`, { method: "POST", body: { client } }),
+  unlinkClient: (a: AccountInfo, id: string, accountId: string) =>
+    rt<{ ok: boolean }>(a, `${accountantPath(id)}/clients/${encodeURIComponent(accountId)}/end`, { method: "POST" }),
+  /** Records a payment made outside Accnomos; refused when what is owed is no longer `expected_pence`. */
+  payout: async (a: AccountInfo, id: string, body: { expected_pence: number; reference: string | null }) =>
+    readPayout(await rt<unknown>(a, `${accountantPath(id)}/payouts`, { method: "POST", body })),
+  adjust: async (a: AccountInfo, id: string, body: { amount_pence: number; note: string }) =>
+    readAccountant(await rt<unknown>(a, `${accountantPath(id)}/adjustments`, { method: "POST", body })),
   plans: async (a: AccountInfo) => readPlans(await rt<unknown>(a, "/admin/plans")),
   /** Makes the Stripe product and prices for every plan that has none; doing it again makes nothing. */
   syncStripePrices: (a: AccountInfo) => rt<{ ok: boolean; created: Record<string, unknown> }>(a, "/admin/plans/sync-stripe", { method: "POST" }),

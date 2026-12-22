@@ -8,6 +8,7 @@
 import type { AdminAccount, AdminActionResult, AdminAnalytics, AdminMetrics, AdminPlan, AdminUserDetail, AdminUserRow, AuditRow, BugReport, Paged, PromoCode, ScreenshotLink } from "./admin";
 import type { EventsResult } from "./analytics-core";
 import type { CancelResult, PlanLimits, RedeemResult, RtAccount, RtAccountOff, RtPlan, StripeRedirect } from "./billing";
+import type { AdminAccountant, AdminAccountantDetail, CodeOffer, Partner, PartnerAnswer, PartnerCode, PartnerDetail, PartnerStats, Payout } from "./partners";
 import type { PlanLimitBody, ReadOnlyBody } from "./plan-limit";
 
 type Leaf<V> = [V] extends [readonly (infer E)[]] ? (E extends object ? [Spec<E>] : true) : [V] extends [object] ? Spec<V> : true;
@@ -20,9 +21,10 @@ const LIMITS: Spec<PlanLimits> = {
 };
 const PLAN: Spec<RtPlan> = { code: true, name: true, price_month_pence: true, price_year_pence: true, limits: LIMITS };
 const ACCOUNT: Spec<RtAccount> = {
-  configured: true, id: true, email: true, display_name: true, plan_code: true, status: true, read_only: true, trial_ends_at: true,
+  configured: true, id: true, email: true, display_name: true, plan_code: true, status: true, read_only: true, locked: true, locks_at: true, trial_ends_at: true,
   comp_until: true, billing_interval: true, current_period_end: true, cancel_at_period_end: true, has_payment_account: true,
   analytics_opt_out: true, own_ai: true, upgrade_url: true, payments_provider: true, payments_providers: true, subscribed: true, limits: LIMITS,
+  accountant: { name: true, firm: true, since: true, discount_percent: true, discount_months: true },
   usage: { docs: true, ask: true, invoices: true, bank_feeds: true, users: true, marketplaces: true, autopilot_rules: true, topup_docs_remaining: true, topup_expires_at: true },
 };
 const ACCOUNT_OFF: Spec<RtAccountOff> = { configured: true, detail: true };
@@ -31,7 +33,7 @@ const CANCEL: Spec<CancelResult> = { ok: true, message: true, account: ACCOUNT }
 const REDIRECT: Spec<StripeRedirect> = { url: true };
 const EVENTS: Spec<EventsResult> = { accepted: true, dropped: true };
 const PLAN_LIMIT: Spec<PlanLimitBody> = { code: true, counter: true, limit: true, used: true, upgrade_url: true, detail: true };
-const READ_ONLY: Spec<ReadOnlyBody> = { code: true, status: true, upgrade_url: true, detail: true };
+const READ_ONLY: Spec<ReadOnlyBody> = { code: true, status: true, locked: true, locks_at: true, upgrade_url: true, detail: true };
 
 const ADMIN_ACCOUNT: Spec<AdminAccount> = {
   id: true, email: true, display_name: true, auth_kind: true, auth_subject: true, created_at: true, last_seen_at: true, plan_code: true,
@@ -64,8 +66,25 @@ const USER_DETAIL: Spec<AdminUserDetail> = {
 const ACTION: Spec<AdminActionResult> = { ok: true, account: ADMIN_ACCOUNT, message: true, url: true };
 const CODE: Spec<PromoCode> = {
   code: true, kind: true, value: true, plan_codes: true, max_redemptions: true, redeemed_count: true, expires_at: true, active: true,
-  created_by: true, created_at: true, stripe_coupon_id: true, duration_months: true,
+  created_by: true, created_at: true, stripe_coupon_id: true, duration_months: true, forever: true, accountant_id: true,
 };
+const STATS: Spec<PartnerStats> = { linked: true, paying: true, trialing: true, free: true, owed_pence: true, paid_pence: true };
+const PARTNER_CODE: Spec<PartnerCode> = { code: true, kind: true, value: true, plan_codes: true, max_redemptions: true, redeemed_count: true, expires_at: true, active: true };
+const PAYOUT: Spec<Payout> = { id: true, paid_at: true, amount_pence: true, reference: true };
+const PARTNER_DETAIL: Spec<PartnerDetail> = {
+  codes: [PARTNER_CODE],
+  clients: [{ account_id: true, email: true, display_name: true, plan_code: true, status: true, billing_interval: true, free_until: true, since: true, ended_at: true }],
+  commissions: [{ id: true, at: true, client: true, kind: true, net_pence: true, percent: true, amount_pence: true, plan_code: true, note: true, paid_out: true }],
+  payouts: [PAYOUT],
+};
+const ACCOUNTANT: Spec<AdminAccountant> = {
+  ...STATS, id: true, name: true, firm: true, email: true, commission_percent: true, code: true, active: true, auth_kind: true, auth_subject: true,
+  notes: true, created_by: true, created_at: true,
+};
+const ACCOUNTANT_DETAIL: Spec<AdminAccountantDetail> = { accountant: ACCOUNTANT, ...PARTNER_DETAIL };
+const PARTNER_SELF: Spec<Partner> = { ...STATS, ...PARTNER_DETAIL, name: true, firm: true, email: true, commission_percent: true, code: true };
+const PARTNER: Spec<PartnerAnswer> = { partner: PARTNER_SELF, signed_in_as: true };
+const OFFER: Spec<CodeOffer> = { valid: true, code: true, name: true, firm: true, kind: true, value: true, plan_codes: true };
 const ADMIN_PLAN: Spec<AdminPlan> = { ...PLAN, active: true, sort: true, stripe_price_month: true, stripe_price_year: true };
 const ANALYTICS: Spec<AdminAnalytics> = {
   from: true, to: true, daily_active: [{ day: true, count: true }],
@@ -87,6 +106,20 @@ export const WIRE: Record<string, unknown> = {
   "GET /plans": [PLAN],
   "GET /account": ACCOUNT,
   "GET /account (billing off)": ACCOUNT_OFF,
+  "GET /account (with an accountant)": ACCOUNT,
+  "POST /billing/accountant/remove": ACCOUNT,
+  "GET /billing/accountant-code/{code}": OFFER,
+  "GET /billing/accountant-code/{code} (unknown)": { valid: true },
+  "GET /partner": PARTNER,
+  "GET /partner (not a partner)": PARTNER,
+  "GET /admin/accountants": [ACCOUNTANT],
+  "POST /admin/accountants": ACCOUNTANT,
+  "GET /admin/accountants/{id}": ACCOUNTANT_DETAIL,
+  "PATCH /admin/accountants/{id}": ACCOUNTANT,
+  "POST /admin/accountants/{id}/codes": PARTNER_CODE,
+  "POST /admin/accountants/{id}/clients": { ok: true },
+  "POST /admin/accountants/{id}/payouts": PAYOUT,
+  "POST /admin/accountants/{id}/adjustments": ACCOUNTANT,
   "PATCH /account": ACCOUNT,
   "POST /billing/redeem": REDEEM,
   "POST /billing/checkout": REDIRECT,

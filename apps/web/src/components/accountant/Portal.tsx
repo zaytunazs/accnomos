@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AccountInfo } from "@azure/msal-browser";
 import { errorText, useAccount } from "@/components/jobs/useAccount";
@@ -224,6 +225,11 @@ function ClientList({ account, addCode }: { account: AccountInfo; addCode: strin
           </li>
         ))}
       </ul>
+
+      <p className="text-sm text-muted">
+        Do you pass Accnomos on to clients?{" "}
+        <Link href="/accountant/referrals" className="font-bold text-teal-dark underline underline-offset-2">Your code, referred clients and commission</Link>
+      </p>
 
       <form onSubmit={add} aria-labelledby="add-client" className="rounded-2xl border border-border bg-white p-4">
         <h2 id="add-client" className="text-[17px] font-extrabold text-ink">

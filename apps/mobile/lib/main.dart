@@ -7,6 +7,7 @@ import 'screens/goals_screen.dart';
 import 'screens/household_home_screen.dart';
 import 'screens/more_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/locked_screen.dart';
 import 'screens/personal_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/review_screen.dart';
@@ -16,6 +17,8 @@ import 'screens/welcome_screen.dart';
 import 'services/app_mode.dart';
 import 'services/demo.dart';
 import 'services/navigation.dart';
+import 'services/plan_access.dart';
+import 'services/plan_limit.dart';
 import 'services/region.dart';
 import 'theme.dart';
 import 'widgets/brand.dart';
@@ -102,13 +105,30 @@ class LaunchGate extends StatefulWidget {
   State<LaunchGate> createState() => _LaunchGateState();
 }
 
-class _LaunchGateState extends State<LaunchGate> {
+class _LaunchGateState extends State<LaunchGate> with WidgetsBindingObserver {
   String? _notice;
   bool _hadDemo = Demo.active;
+  bool _signedIn = false;
+  DateTime? _left;
+
+  /// Every time the app is opened, or come back to after a while: a reminder
+  /// when a payment is missing, and the lock when its 30 days are over.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _left = DateTime.now();
+    if (state != AppLifecycleState.resumed || !_signedIn || !widget.restore) return;
+    final left = _left;
+    _left = null;
+    if (left == null) return;
+    final away = DateTime.now().difference(left);
+    PlanAccess.check(remind: away >= PlanAccess.reopened);
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    PlanAccess.locked.addListener(_changed);
     AppMode.state.addListener(_changed);
     Demo.state.addListener(_demoChanged);
     if (widget.restore) _start();
@@ -126,6 +146,8 @@ class _LaunchGateState extends State<LaunchGate> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    PlanAccess.locked.removeListener(_changed);
     AppMode.state.removeListener(_changed);
     Demo.state.removeListener(_demoChanged);
     super.dispose();
@@ -133,6 +155,16 @@ class _LaunchGateState extends State<LaunchGate> {
 
   void _changed() {
     if (!mounted) return;
+    final mode = AppMode.state.value;
+    final now = mode.loaded && mode.signedIn && !Demo.active;
+    if (now != _signedIn) {
+      _signedIn = now;
+      if (!now) {
+        PlanAccess.locked.value = null;
+      } else if (widget.restore) {
+        PlanAccess.check();
+      }
+    }
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -157,6 +189,8 @@ class _LaunchGateState extends State<LaunchGate> {
   Widget build(BuildContext context) {
     final mode = AppMode.state.value;
     if (!mode.loaded) return const BrandSplash();
+    final PlanLimitInfo? locked = PlanAccess.locked.value;
+    if (mode.signedIn && locked != null && !Demo.active) return LockedScreen(info: locked);
     if (mode.signedIn) return const Shell();
     return WelcomeScreen(notice: _notice);
   }
