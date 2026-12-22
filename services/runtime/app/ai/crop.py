@@ -37,7 +37,7 @@ import httpx
 import numpy as np
 from PIL import Image, ImageOps
 
-from app.ai.config import AiConfig
+from app.ai.config import BACKUPS, AiConfig
 
 log = logging.getLogger(__name__)
 
@@ -357,7 +357,7 @@ def sam_config(cfg: AiConfig | None) -> AiConfig | None:
     """
     if cfg is None or os.getenv("SAM_CROP", "") != "1" or cfg.route in ("local_only", "local_first"):
         return None
-    return next((c for c in cfg.chain() if c.mode == "key" and c.api_key and c.provider != "anthropic"), None)
+    return next((c for c in cfg.chain() if c.mode == "key" and c.api_key and c.provider not in BACKUPS), None)
 
 
 def sam_allowed(cfg: AiConfig | None) -> bool:

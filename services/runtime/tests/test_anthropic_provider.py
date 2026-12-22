@@ -130,7 +130,7 @@ def test_spark_then_anthropic_with_its_defaults() -> None:
     assert claude.auth_headers() == {"anthropic-version": "2026-10-21", "x-api-key": KEY}
     assert "Authorization" not in claude.auth_headers()
     assert KEY not in repr(chain_cfg())
-    assert providers.RECOMMENDED == "spark,anthropic"
+    assert providers.RECOMMENDED == "spark,anthropic,gemini"
 
 
 def test_no_key_leaves_anthropic_out(monkeypatch: pytest.MonkeyPatch) -> None:
