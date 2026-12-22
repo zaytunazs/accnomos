@@ -13,6 +13,12 @@ function enforcedCsp() {
   return m[1].replace("https://api.accnomos.com", `${RUNTIME_URL} ${RELAY_URL}`);
 }
 const CSP = process.env.E2E_CSP === "0" ? null : enforcedCsp();
+// As the .htaccess: only our own pages may frame the sign-in callback, and nothing may frame anything else.
+const FRAMED = "/auth/callback.html";
+const frameHeaders = (path) => ({
+  "X-Frame-Options": path === FRAMED ? "SAMEORIGIN" : "DENY",
+  ...(CSP ? { "Content-Security-Policy": path === FRAMED ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP } : {}),
+});
 
 const root = resolve(OUT_DIR);
 const TYPES = {
@@ -50,7 +56,7 @@ createServer((req, res) => {
   res.writeHead(status, {
     "Content-Type": TYPES[extname(body)] ?? "application/octet-stream",
     "Cache-Control": "no-store",
-    ...(CSP ? { "Content-Security-Policy": CSP } : {}),
+    ...frameHeaders(path),
   });
   createReadStream(body).pipe(res);
 }).listen(WEB_PORT, "127.0.0.1", () => console.log(`serving ${root} on http://127.0.0.1:${WEB_PORT}`));

@@ -1,23 +1,24 @@
 import 'package:flutter/foundation.dart';
 
 /// What the app store a build ships through allows the app to say about
-/// paying for Accnomos (docs/IOS_APP_STORE.md, "Payments").
+/// paying for Accnomos. The app never sells anything and never links to the
+/// web's plan page, on any phone.
 ///
-/// On iOS the app is a companion to an account set up on the web: it must not
-/// sell anything, show a price, or link or point to a purchase outside the app
-/// (App Store Review Guidelines 3.1.1 and 3.1.3; the UK storefront has no
-/// link-out exception as of November 2026). So any "Plan & billing", pricing
-/// or upgrade entry checks [purchaseLinksAllowed] and, when false, shows the
-/// plan's status only: no price, no button, no link, no "visit our website to
-/// upgrade".
+/// * Google Play (Payments policy, sections 2 and 4, and "Understanding Google
+///   Play's payments policy", read 22 December 2026): no button or link to a
+///   page where people can pay, but plain words such as "go to our website to
+///   upgrade" are fine. Links need Google's external-links programme, and its
+///   fee on what customers pay.
+/// * App Store (docs/IOS_APP_STORE.md, "Payments"; Guidelines 3.1.1 and
+///   3.1.3): not even the words. The app says what happened and no more.
 class StorePolicy {
   StorePolicy._();
 
-  /// False on iOS; true elsewhere, so Android's behaviour is unchanged.
-  static bool purchaseLinksAllowedOn(TargetPlatform platform) =>
+  /// Whether the app may say that plans are managed on the website.
+  static bool purchaseHintsAllowedOn(TargetPlatform platform) =>
       platform != TargetPlatform.iOS;
 
-  /// [purchaseLinksAllowedOn] for this device.
-  static bool get purchaseLinksAllowed =>
-      purchaseLinksAllowedOn(defaultTargetPlatform);
+  /// [purchaseHintsAllowedOn] for this device.
+  static bool get purchaseHintsAllowed =>
+      purchaseHintsAllowedOn(defaultTargetPlatform);
 }

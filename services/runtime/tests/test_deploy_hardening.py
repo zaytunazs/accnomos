@@ -96,6 +96,17 @@ def test_static_site_has_a_full_csp_in_report_only_mode():
     assert not any(src in ("*", "https:", "http:") for srcs in policy.values() for src in srcs)
 
 
+def test_only_the_sign_in_callback_may_be_framed_and_only_by_us():
+    """MSAL renews a sign-in in a hidden frame on /auth/callback.html: DENY there breaks every signed-in page."""
+    htaccess = (ROOT / "apps/web/public/.htaccess").read_text()
+    [(page, body)] = re.findall(r"""<If "%\{REQUEST_URI\} == '([^']+)'">(.*?)</If>""", htaccess, re.S)
+    assert page == "/auth/callback.html" and (ROOT / "apps/web/public" / page.lstrip("/")).is_file()
+    assert 'X-Frame-Options "SAMEORIGIN"' in body
+    assert """edit Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'\"""" in body
+    assert htaccess.count("SAMEORIGIN") == 1 and 'X-Frame-Options "DENY"' in htaccess.replace(body, "")
+    assert "'self'" in _policy(htaccess, "Content-Security-Policy-Report-Only")["frame-src"]
+
+
 def test_static_site_caches_hashed_assets_only():
     htaccess = (ROOT / "apps/web/public/.htaccess").read_text()
     # HTML and everything unhashed: revalidate. Only /_next/static/ (content-hashed names) is kept for a year.

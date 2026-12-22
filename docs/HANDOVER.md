@@ -79,7 +79,7 @@ The hackathon is finished (submitted 4 Nov). This handover is for the next sessi
 - **Plans:** Starter £10, Comprehensive £20, Ultimate £50 a month, ex VAT. Yearly is **2 months free** (£100 / £200 / £500).
   - 3-month free trial with no card. Admin-made promo codes, including 12 months free. The contract is in `docs/billing/PLANS_AND_CONTRACT.md`.
   - Live Supabase `accnomos.plans` holds 1000/2000/5000 (monthly) and 10000/20000/50000 (yearly), in pence.
-- **iOS:** no prices, purchase links or "on the web" text (`StorePolicy.purchaseLinksAllowed`). Keep it that way for PayPal too.
+- **iOS:** no prices, purchase links or "on the web" text (`StorePolicy.purchaseHintsAllowed`). Keep it that way for PayPal too.
 
 ## Stripe (on hold)
 - Account: Zaytuna Business Services (`acct_1D1aqFJsZinhOryk`). The live restricted key was **not created**: Stripe asked for email verification at accounts@zaytunabusinessservices.co.uk, and that was stopped.

@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('iOS never links to a purchase; Android and others keep their links', () {
-    expect(StorePolicy.purchaseLinksAllowedOn(TargetPlatform.iOS), isFalse);
-    expect(StorePolicy.purchaseLinksAllowedOn(TargetPlatform.android), isTrue);
+  test('iOS never names the website for a purchase; Android may', () {
+    expect(StorePolicy.purchaseHintsAllowedOn(TargetPlatform.iOS), isFalse);
+    expect(StorePolicy.purchaseHintsAllowedOn(TargetPlatform.android), isTrue);
   });
 
   test('MSAL iOS redirect matches the scheme in ios/Runner/Info.plist', () {

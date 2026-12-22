@@ -1,7 +1,7 @@
 name: accnomos_mobile
 description: "Accnomos - bookkeeping and VAT for UK small businesses. Your books stay in your own cloud. AI does the work."
 publish_to: 'none'
-version: 0.3.23+28
+version: 0.3.24+30
 
 environment:
   sdk: ^3.13.7
