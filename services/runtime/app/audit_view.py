@@ -614,6 +614,27 @@ SUMMARIES: dict[str, Summary] = {
         f"Sent a UK property {r.get('kind') or 'update'} for {r.get('tax_year') or 'a tax year'} to HMRC's sandbox"
         + (f" (HMRC answered {r['status']})" if r.get("status") else "")
     ),
+    "tenancy_saved": lambda r, w: f"Saved the tenancy of {r.get('tenant') or 'a tenant'}",
+    "tenancy_deleted": lambda r, w: "Removed a tenancy",
+    # Private hire drivers (app/driver.py)
+    "driver_settings_saved": lambda r, w: (
+        "Changed your driver settings" + (" (driver pages on)" if r.get("driver_mode") else "")
+    ),
+    "driver_statement_read": lambda r, w: (
+        f"Read {posixpath.basename(str(r.get('file') or '')) or 'a statement'}; its figures wait for you on Driving"
+    ),
+    "driver_statement_recorded": lambda r, w: (
+        f"Recorded driver earnings{_pounds(r, 'pence')} from {r.get('platform') or 'a platform'}"
+    ),
+    "driver_file_released": lambda r, w: "Sent a file from the Driving page to Review",
+    # The user's own pensions, and licence or certificate dates (app/pensions.py, app/renewals.py)
+    "pension_saved": lambda r, w: f"Saved the pension {r.get('name') or ''}".rstrip(),
+    "pension_deleted": lambda r, w: "Removed a pension",
+    "pension_contribution_added": lambda r, w: f"Recorded a pension payment{_pounds(r, 'pence')}",
+    "pension_contribution_deleted": lambda r, w: "Removed a pension payment",
+    "pension_settings_saved": lambda r, w: "Changed your pension settings",
+    "renewal_saved": lambda r, w: f"Saved a renewal date: {r.get('label') or 'a document'}",
+    "renewal_deleted": lambda r, w: "Removed a renewal date",
     # Files page, archive and backups (app/files.py, app/archive.py, app/backups.py)
     "files_moved": lambda r, w: f"Moved {_plural(_n(r, 'moved'), 'file')} to {r.get('to') or 'another folder'}",
     "file_renamed": lambda r, w: (

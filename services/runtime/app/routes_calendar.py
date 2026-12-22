@@ -39,7 +39,7 @@ from pydantic import BaseModel, Field
 
 from accnomos_connectors import CalendarEvent, CalendarProvider, NewCalendarEvent
 from accnomos_connectors.msgraph import GraphError
-from app import home_overview, invoicing, payments
+from app import home_overview, invoicing, payments, renewals
 from app.books import SYSTEM, Books
 from app.books import today as london_today
 from app.routes_books import get_books, require_user
@@ -375,6 +375,17 @@ async def wanted_deadlines(books: Books, day: date, cycle: VatCycle) -> list[Wan
                     title=f"Invoice {inv.number} due from {inv.customer.name} ({_gbp(money.balance_pence)} unpaid)",
                     day=inv.due_date,
                     body=f"Added by Accnomos from your books. Open: {SITE}/invoices",
+                )
+            )
+    for r in await renewals.load(books):  # licences, MOTs, gas safety and the like (app/renewals.py)
+        if r.due and day <= r.due <= day + timedelta(days=INVOICE_AHEAD):
+            page = "/driving" if r.area == "driver" else "/property"
+            items.append(
+                Wanted(
+                    key=f"deadline:renewal:{r.id}",
+                    title=f"{r.label} runs out",
+                    day=r.due,
+                    body=f"Added by Accnomos from the dates you entered. Open: {SITE}{page}",
                 )
             )
     return sorted(items, key=lambda w: (w.day, w.key))

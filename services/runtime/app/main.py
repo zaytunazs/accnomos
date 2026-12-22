@@ -424,6 +424,18 @@ app.include_router(grid_filter_router)
 from app.routes_property import router as property_router  # noqa: E402  /property/* (landlords, MTD property)
 
 app.include_router(property_router)
+from app.routes_tenancies import router as tenancies_router  # noqa: E402  /property/tenancies (tenants, rent)
+
+app.include_router(tenancies_router)
+from app.routes_driver import router as driver_router  # noqa: E402  /driver/* (private hire drivers)
+
+app.include_router(driver_router)
+from app.routes_pensions import router as pensions_router  # noqa: E402  /pensions/* (the user's own pensions)
+
+app.include_router(pensions_router)
+from app.routes_renewals import router as renewals_router  # noqa: E402  /renewals (licence and certificate dates)
+
+app.include_router(renewals_router)
 from app.routes_files import backups_router  # noqa: E402  /backups, /backups/verify, /backups/restore
 from app.routes_files import router as files_router  # noqa: E402  /files/overview, index, move, archive
 

@@ -147,7 +147,14 @@ def to_date(s: str | None) -> date | None:
         return None
 
 
-async def _post(messages: list[dict[str, Any]], cfg: AiConfig) -> str:
+async def _post(
+    messages: list[dict[str, Any]],
+    cfg: AiConfig,
+    name: str = "property_document",
+    schema: dict[str, Any] | None = None,
+) -> str:
+    """One strict-JSON call; app/ai/driver_read.py sends its own `schema` the same way."""
+    schema = schema or reading_json_schema()
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT_S)) as client:
             if cfg.mode == "local":
@@ -156,7 +163,7 @@ async def _post(messages: list[dict[str, Any]], cfg: AiConfig) -> str:
                     json={
                         "model": cfg.model,
                         "messages": messages,
-                        "format": reading_json_schema(),
+                        "format": schema,
                         "think": False,
                         "stream": False,
                         "options": {"temperature": 0},
@@ -172,7 +179,7 @@ async def _post(messages: list[dict[str, Any]], cfg: AiConfig) -> str:
                     "messages": messages,
                     "response_format": {
                         "type": "json_schema",
-                        "json_schema": {"name": "property_document", "strict": True, "schema": reading_json_schema()},
+                        "json_schema": {"name": name, "strict": True, "schema": schema},
                     },
                     "reasoning_effort": "low",
                 },
