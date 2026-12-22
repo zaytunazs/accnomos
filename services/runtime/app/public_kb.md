@@ -106,8 +106,8 @@ Keywords: sign in, login, log in, account, register, sign up, start, getting sta
 ## The AI {#ai-models}
 
 Accnomos AI reads documents, answers Ask and words the summaries; code does every calculation and checks every figure
-the AI writes. It runs on Accnomos's own server. If that server cannot answer, the document or question goes to a
-backup AI provider under contract, which may not train its models on it; the privacy page names each one. A second reading can
+the AI writes. It runs on Accnomos's own server. If that server cannot answer, or cannot
+read a document clearly, the document or question goes to a backup AI provider under contract, which may not train its models on it; the privacy page names each one. A second reading can
 check the key fields of a document, and anything the two readings disagree on waits for you. You can instead point
 Accnomos at an AI running on your own hardware, or use your own API key, in Settings.
 Keywords: ai, model, models, which models, open weights, voice, transcribe, speech, image, crop, gpu, local, key, api key, which ai, ai models, meta, muse, glimmer, spark, sam
