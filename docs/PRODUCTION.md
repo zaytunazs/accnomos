@@ -171,16 +171,14 @@ settings keep their test values: the demo's invoice links use them and refuse li
    the preset tax code, and add the UK VAT registration. Without the registration Stripe adds no VAT
    (https://docs.stripe.com/tax/set-up).
 2. Stripe, API keys: create a secret key. A restricted key (`rk_live_`) needs write access to Customers, Checkout Sessions,
-   Customer portal, Coupons, Products, Prices, Subscriptions and Webhook Endpoints, and read access to Invoices.
+   Customer portal, Coupons, Products, Prices, Subscriptions and Webhook Endpoints, and read access to Invoices and Charges.
 3. PayPal, with a verified business account (https://developer.paypal.com/api/rest/production): Apps & Credentials, Live,
    create an app with Subscriptions on.
 4. Save the keys in the server's `.env` with `set-payments.ps1` (kept with the server kit, not in this repository). It
    checks each with Stripe or PayPal first.
 
-PayPal can come through Stripe instead: turn it on in Stripe's payment method settings with recurring payments enabled
-(https://docs.stripe.com/payments/paypal/activate), skip step 3 and use `stripe` alone below and in `PAYMENTS_PROVIDER`. Stripe's
-checkout page then offers card and PayPal, and discount codes work with both. Stripe charges 0.2% + 10p a payment on top of
-PayPal's own fee (https://stripe.com/gb/pricing/local-payment-methods, 21 Dec 2026).
+PayPal could also come through Stripe (https://docs.stripe.com/payments/paypal/activate). The owner chose to keep them separate
+(22 Dec 2026): Stripe adds 0.2% + 10p to PayPal's own fee, and approving recurring payments can take five working days.
 
 **What the setup script does.** On the server, in the folder with `.env`:
 
