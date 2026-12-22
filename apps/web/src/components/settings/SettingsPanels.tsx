@@ -17,6 +17,7 @@ import SelfEmployedSetting from "@/components/settings/SelfEmployedSetting";
 import VatSchemeSettings from "@/components/settings/VatSchemeSettings";
 import InvoiceProfileForm from "@/components/invoices/InvoiceProfileForm";
 import PersonalFinanceSetting from "@/components/settings/PersonalFinanceSetting";
+import DriverSetting from "@/components/settings/DriverSetting";
 import LandlordSetting from "@/components/settings/LandlordSetting";
 import PowerGridSetting from "@/components/settings/PowerGridSetting";
 import WorkingHours from "@/components/settings/WorkingHours";
@@ -494,6 +495,7 @@ export default function SettingsPanels() {
         )}
 
         {uk && <LandlordSetting card={card} heading={heading} />}
+        {uk && <DriverSetting card={card} heading={heading} />}
 
         <PowerGridSetting card={card} heading={heading} />
       </div>

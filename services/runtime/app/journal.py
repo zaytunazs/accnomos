@@ -52,6 +52,9 @@ MARKETPLACE_FEES = "5400 Marketplace fees"
 #: eBay's advertising fees (Promoted Listings: AD_FEE, PREMIUM_AD_FEES, offsite ads), kept apart from selling fees.
 #: Its own account rather than 6200 Advertising, so marketplace ads can be read on their own.
 MARKETPLACE_ADS = "6210 Marketplace advertising"
+#: What a ride app or operator (Uber, Bolt, Addison Lee) keeps from a driver's fares (app/driver.py). A direct cost:
+#: SA103F box 17 takes commissions.
+PLATFORM_COMMISSION = "5410 Platform commission"
 CREDITORS = "2100 Creditors"
 DEBTORS = "1100 Debtors"
 SALES = "4000 Sales"

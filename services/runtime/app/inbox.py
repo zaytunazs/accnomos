@@ -286,11 +286,15 @@ class Waiting:
 
 
 async def waiting(books: Books) -> list[Waiting]:
-    """Readable documents in the Inbox, in the order a scan takes them (oldest name first, as listed). Reads only."""
+    """Readable documents in the Inbox, in the order a scan takes them (oldest name first, as listed). Reads only.
+    A driver's earnings statements wait on the Driving page instead (app/driver.py `held_back`)."""
+    from app.driver import held_back  # lazy: driver reads the books through modules that import this one
+
+    held = await held_back(books)
     return [
         Waiting(path=f.path, name=f.name, size=f.size)
         for f in await books.list_files(INBOX)
-        if guess_mime(f.name) and f.size <= MAX_BYTES
+        if guess_mime(f.name) and f.size <= MAX_BYTES and f.path not in held
     ]
 
 
@@ -416,6 +420,9 @@ async def scan_inbox_detailed(
     document dated outside it gets a DATE_IN_PERIOD warning (never a fail; the ledger keeps the document's date).
     `skip`: Inbox paths a background job is reading now (app/scan_jobs.py), left to it.
     """
+    from app.driver import held_back  # lazy, as in `waiting`
+
+    skip = skip | await held_back(books)
     ctx = await scan_context(books, business_name, autopilot_on, period)
     out: list[Proposal] = []
     errors: list[dict] = []

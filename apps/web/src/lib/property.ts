@@ -5,49 +5,27 @@
  * routes (services/hmrc-relay/relay/itsa_property.py, HMRC sandbox only). Pence in, pence out; every figure is
  * worked out by the runtime from the approved ledger.
  */
-import { useEffect, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
-import { RUNTIME_URL } from "./ai-config";
+import { booksCall, DELETE, post, put } from "./books-api";
+import { deviceSwitch } from "./device-switch";
 import { accessToken, relay, type ClientFacts, type RelayResult } from "./hmrc";
-import { runtimeHeaders } from "./runtime";
+import { currentMeta, PROFILE_EVENT } from "./profiles";
 
 /** "Landlord mode" in the menu: mirrors _System/Property/settings.json on this device, so the menu needs no call. */
 export const LANDLORD_KEY = "accnomos.landlord.show";
 export const LANDLORD_CHANGED = "accnomos:landlord-changed";
+const landlordSwitch = deviceSwitch(LANDLORD_KEY, LANDLORD_CHANGED);
+export const setLandlordOn = landlordSwitch.set;
 
-export function landlordOn(): boolean {
-  try {
-    return window.localStorage.getItem(LANDLORD_KEY) === "1";
-  } catch {
-    return false;
-  }
+/** On in Settings › I let property, or the books are a landlord's own (profile kind "landlord"). */
+export const landlordOn = (): boolean => landlordSwitch.on() || landlordBooks();
+export function landlordBooks(): boolean {
+  const meta = currentMeta();
+  return meta?.exists === true && meta.kind === "landlord";
 }
 
-export function setLandlordOn(on: boolean): void {
-  try {
-    if (on) window.localStorage.setItem(LANDLORD_KEY, "1");
-    else window.localStorage.removeItem(LANDLORD_KEY);
-  } catch {
-    /* storage unavailable — the choice lives for this page only */
-  }
-  window.dispatchEvent(new Event(LANDLORD_CHANGED));
-}
-
-/** The Property page is in the menu only while Settings › I let property (landlord mode) is on (this device). */
-export function useLandlordOn(): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const read = () => setOn(landlordOn());
-    queueMicrotask(read);
-    window.addEventListener(LANDLORD_CHANGED, read);
-    window.addEventListener("storage", read);
-    return () => {
-      window.removeEventListener(LANDLORD_CHANGED, read);
-      window.removeEventListener("storage", read);
-    };
-  }, []);
-  return on;
-}
+/** The Property page is in the menu only while landlord mode is on. */
+export const useLandlordOn = (): boolean => landlordSwitch.useOn(landlordOn, PROFILE_EVENT);
 
 export type PropertyUse = "residential" | "commercial" | "rent_a_room";
 export type CategoryKey =
@@ -188,26 +166,7 @@ export interface RtPropertySubmission {
   matched_books: boolean | null;
 }
 
-async function call<T>(account: AccountInfo, path: string, init: RequestInit = {}): Promise<T> {
-  const json = typeof init.body === "string";
-  const headers = { ...(await runtimeHeaders(account)), ...(json ? { "Content-Type": "application/json" } : {}) };
-  const res = await fetch(`${RUNTIME_URL}/property${path}`, { ...init, headers });
-  if (!res.ok) {
-    const text = await res.text();
-    let detail = "";
-    try {
-      const body = JSON.parse(text) as { detail?: unknown };
-      detail = typeof body.detail === "string" ? body.detail : Array.isArray(body.detail) ? body.detail.map((d: { msg?: string }) => d.msg ?? "").join("; ") : "";
-    } catch {
-      /* not JSON */
-    }
-    throw new Error(detail ? `${detail} (status ${res.status})` : `Could not ${init.method ?? "GET"} /property${path} (${res.status})`);
-  }
-  return (res.status === 204 ? undefined : await res.json()) as T;
-}
-
-const put = (body: unknown): RequestInit => ({ method: "PUT", body: JSON.stringify(body) });
-const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+const call = <T>(account: AccountInfo, path: string, init: RequestInit = {}) => booksCall<T>(account, `/property${path}`, init);
 
 export const property = {
   categories: (a: AccountInfo) => call<RtPropertyCategory[]>(a, "/categories"),
@@ -227,6 +186,48 @@ export const property = {
   recordSubmission: (a: AccountInfo, s: Omit<RtPropertySubmission, "at" | "by" | "matched_books">) =>
     call<RtPropertySubmission>(a, "/submissions", post({ ...s, sandbox: true })),
   submissions: (a: AccountInfo, taxYear: string) => call<RtPropertySubmission[]>(a, `/submissions?tax_year=${taxYear}`),
+};
+
+/** Tenants and rent (services/runtime/app/tenancies.py). */
+export type RentFrequency = "weekly" | "fortnightly" | "four_weekly" | "monthly" | "quarterly";
+export interface RtTenancyIn {
+  property_id: string;
+  tenant: string;
+  rent_pence: number;
+  frequency: RentFrequency;
+  track_from: string;
+  owed_before_pence: number;
+  end: string | null;
+  deposit_pence: number;
+  deposit_received: string | null;
+  deposit_scheme: string | null;
+  note?: string | null;
+}
+export interface RtTenancy extends RtTenancyIn {
+  id: string;
+  property_name: string;
+  current: boolean;
+  due_pence: number;
+  received_pence: number;
+  balance_pence: number;
+  last_due: string | null;
+  next_due: string | null;
+  deposit_warning: string | null;
+}
+export interface RtRentBook {
+  tenancies: RtTenancy[];
+  unassigned: { event_id: string; date: string; property_id: string; amount_pence: number }[];
+  arrears_pence: number;
+}
+
+export const tenancies = {
+  book: (a: AccountInfo) => call<RtRentBook>(a, "/tenancies"),
+  add: (a: AccountInfo, t: RtTenancyIn) => call<{ id: string }>(a, "/tenancies", post(t)),
+  update: (a: AccountInfo, id: string, t: RtTenancyIn) => call<{ id: string }>(a, `/tenancies/${id}`, put(t)),
+  remove: (a: AccountInfo, id: string) => call<void>(a, `/tenancies/${id}`, DELETE),
+  rentIn: (a: AccountInfo, id: string, date: string, pence: number) =>
+    call<{ event_id: string }>(a, `/tenancies/${id}/rent`, post({ date, amount_pence: pence })),
+  assign: (a: AccountInfo, id: string, eventId: string) => call<void>(a, `/tenancies/${id}/rent/${encodeURIComponent(eventId)}`, { method: "PUT" }),
 };
 
 /** The relay's UK property routes, with the Income Tax HMRC session (sandbox only). */

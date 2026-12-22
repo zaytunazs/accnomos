@@ -136,3 +136,42 @@ test("UK property update through a stubbed relay: connect, find the business, co
   expect(saved[0]).toMatchObject({ matched_books: true, business_id: "XPIS12345678901" });
   expect((await runtime.api<{ business_id: string }>("GET", "/property/settings")).business_id).toBe("XPIS12345678901");
 });
+
+test("a landlord's own books show Property without a switch: tenants, rent due and a certificate date", async ({ page, runtime }) => {
+  await signIn(page);
+  await createBooksFolder(page);
+  await runtime.api("PUT", "/profile", { kind: "landlord", name: "Sam Lets" });
+  const flat = await runtime.api<{ id: string }>("POST", "/property/properties", { name: "Flat 2, Mill Court" });
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Tax" })).toBeVisible();
+  await page.goto("/property");
+
+  const tenants = page.getByRole("region", { name: "Tenants and rent due" });
+  await tenants.getByRole("button", { name: "Add a tenant" }).click();
+  const form = page.getByRole("form", { name: "New tenant" });
+  await form.getByLabel("Tenant", { exact: true }).fill("Ana Reis");
+  await form.getByLabel("Rent (£)").fill("950");
+  await form.getByLabel("Count rent from (a rent day)").fill("2026-09-01");
+  await form.getByLabel("Deposit (£)").fill("1096");
+  await form.getByRole("button", { name: "Save tenant" }).click();
+  await expect(tenants).toContainText("£1900.00 owed"); // September and October
+  await expect(tenants).toContainText("Deposit not marked as protected");
+
+  await tenants.getByRole("button", { name: "Rent received from Ana Reis" }).click();
+  await expect(tenants.getByLabel("Rent received (£)")).toHaveValue("950.00");
+  await tenants.getByRole("button", { name: "Record rent" }).click();
+  await expect(tenants).toContainText("£950.00 owed");
+  await expect(page.getByRole("region", { name: "Entries this tax year" })).toContainText("Rent from Ana Reis");
+  const entries = await runtime.api<{ property_id: string; amount_pence: number }[]>("GET", "/property/entries?tax_year=2026-27");
+  expect(entries).toMatchObject([{ property_id: flat.id, amount_pence: 95000 }]);
+
+  const dates = page.getByRole("region", { name: "Certificates and dates" });
+  await dates.getByLabel("Which property").selectOption({ label: "Flat 2, Mill Court" });
+  await dates.getByLabel("Runs out on").fill("2026-10-20");
+  await dates.getByRole("button", { name: "Add date" }).click();
+  await expect(dates.getByRole("listitem")).toContainText("7 days overdue");
+
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

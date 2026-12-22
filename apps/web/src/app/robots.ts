@@ -24,6 +24,8 @@ const DISALLOWED = [
   "/cis",
   "/self-employment",
   "/property",
+  "/driving",
+  "/pension",
   "/personal",
   "/spending",
   "/prices",

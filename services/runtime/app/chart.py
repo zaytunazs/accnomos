@@ -40,6 +40,7 @@ from app.journal import (
     MARKETPLACE_FEES,
     OWNER_LOAN,
     PAYPAL_CLEARING,
+    PLATFORM_COMMISSION,
     SALES,
     STRIPE_CLEARING,
     SUNDRY,
@@ -91,6 +92,7 @@ SYSTEM_ACCOUNTS = frozenset(
         EBAY_CLEARING,
         MARKETPLACE_FEES,
         MARKETPLACE_ADS,
+        PLATFORM_COMMISSION,
         DEBTORS,
         CREDITORS,
         VAT_CONTROL,
@@ -183,6 +185,7 @@ def default_chart() -> list[Account]:
         _a("5200 Subcontractors", "direct_costs", "S"),
         _a(MARKETPLACE_FEES, "direct_costs", "S", "eBay selling fees, imported from eBay"),
         _a(MARKETPLACE_ADS, "overhead", "S", "eBay advertising fees (Promoted Listings), imported from eBay"),
+        _a(PLATFORM_COMMISSION, "direct_costs", "O", "What ride apps and operators keep from a driver's fares"),
         _a(WAGES, "overhead"),
         _a(EMPLOYER_NI, "overhead"),
         _a(SUNDRY, "overhead", "S"),
@@ -212,6 +215,7 @@ FALLBACK_CODES: dict[str, range] = {
     EBAY_CLEARING: range(1251, 1300),
     MARKETPLACE_FEES: range(5401, 5500),
     MARKETPLACE_ADS: range(6211, 6300),
+    PLATFORM_COMMISSION: range(5411, 5500),
 }
 
 

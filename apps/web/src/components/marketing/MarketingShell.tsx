@@ -63,6 +63,8 @@ function SiteFooter() {
           links={[
             { href: "/#features", text: "Features" },
             { href: "/#how", text: "How it works" },
+            { href: "/private-hire-drivers", text: "For private hire drivers" },
+            { href: "/landlords", text: "For landlords" },
             { href: "/#accountants", text: "For accountants" },
             { href: "/pricing", text: "Pricing" },
             { href: DEMO_GUIDE, text: "Try the demo" },

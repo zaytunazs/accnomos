@@ -28,8 +28,9 @@ export interface NavItem {
   badge?: "review";
   /** A small heading above this item in a group (More), shown when it differs from the item before. */
   heading?: string;
-  /** Only while this device switch is on: Settings › I am self-employed (lib/itsa.ts) or I let property (lib/property.ts). */
-  deviceSwitch?: "selfEmployed" | "landlord";
+  /** Only while this device switch is on: Settings › I am self-employed (lib/itsa.ts), I let property (lib/property.ts)
+   *  or I drive private hire (lib/driver.ts). */
+  deviceSwitch?: "selfEmployed" | "landlord" | "driver";
   /** HMRC's pages (MTD Income Tax, CIS, property for MTD): hidden for books kept outside the UK (lib/region.ts). */
   ukOnly?: boolean;
 }
@@ -95,6 +96,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // Sole traders (feature self_employment), or anyone who ticked Settings › I am self-employed (TopBar `who`).
       { label: "Self-employment (MTD Income Tax)", href: "/self-employment", deviceSwitch: "selfEmployed", ukOnly: true },
       { label: "Property (landlords)", href: "/property", deviceSwitch: "landlord", ukOnly: true },
+      { label: "Driving (private hire)", href: "/driving", deviceSwitch: "driver", ukOnly: true },
       { label: "CIS (construction)", href: "/cis", kinds: BUSINESS, ukOnly: true },
       { label: "Tax settings", href: "/settings/tax", feature: "vat" },
     ],
@@ -104,6 +106,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       // Your plan: shown as its own small section in the wide-screen sidebar (TopBar.tsx SideBar), under More elsewhere.
       { heading: "Your plan", label: "Goals & progress", href: "/goals" },
+      { heading: "Your plan", label: "My pension", href: "/pension", ukOnly: true },
       { heading: "Your plan", label: "Calendar", href: "/calendar" },
       { heading: "Your plan", label: "Notes", href: "/notes" },
       { heading: "Accounting", label: "Bank rules", href: "/bank/rules" },
@@ -155,6 +158,7 @@ export const HOUSEHOLD_GROUPS: NavGroup[] = [
     label: "More",
     items: [
       { heading: "Your plan", label: "Calendar", href: "/calendar" },
+      { heading: "Your plan", label: "My pension", href: "/pension", ukOnly: true },
       { heading: "Money", label: "Bank rules", href: "/bank/rules" },
       { heading: "Money", label: "Short-term cash flow", href: "/reports/cashflow" },
       { heading: "Money", label: "Reports & exports", href: "/reports/exports" },
@@ -164,6 +168,7 @@ export const HOUSEHOLD_GROUPS: NavGroup[] = [
       { heading: "Records", label: "All contacts", href: "/contacts" },
       { heading: "Tax", label: "Self-employment (MTD Income Tax)", href: "/self-employment", deviceSwitch: "selfEmployed", ukOnly: true },
       { heading: "Tax", label: "Property (landlords)", href: "/property", deviceSwitch: "landlord", ukOnly: true },
+      { heading: "Tax", label: "Driving (private hire)", href: "/driving", deviceSwitch: "driver", ukOnly: true },
     ],
   },
 ];
@@ -180,9 +185,10 @@ export interface Who {
   kind: RtProfileKind | null;
   /** Settings › Show personal finances is on (this device): the Personal group shows for any kind. */
   personal?: boolean;
-  /** Settings › I am self-employed, and › I let property, on this device. */
+  /** Settings › I am self-employed, › I let property and › I drive private hire, on this device. */
   selfEmployed?: boolean;
   landlord?: boolean;
+  driver?: boolean;
   /** False: the books are kept outside the UK, so HMRC's pages are hidden. Undefined: not known, shown. */
   uk?: boolean;
 }

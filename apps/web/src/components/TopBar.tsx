@@ -8,6 +8,7 @@ import { useReviewBadge } from "./AppNav";
 import ScanBadge from "./ScanBadge";
 import { AccountMenu, ProfileSwitcher, useLinkedProfiles } from "./ProfileMenu";
 import { activeRoute, isCurrent, routeOf, visibleGroups, type NavGroup, type NavItem } from "@/lib/nav";
+import { useDriverOn } from "@/lib/driver";
 import { useSelfEmployed } from "@/lib/itsa";
 import { usePersonalOn } from "@/lib/personal";
 import { useLandlordOn } from "@/lib/property";
@@ -42,6 +43,7 @@ export default function TopBar({ routes }: { routes: string[] }) {
   const personal = usePersonalOn();
   const selfEmployed = useSelfEmployed() || Boolean(features?.includes("self_employment"));
   const landlord = useLandlordOn();
+  const driver = useDriverOn();
   const uk = meta?.region ? meta.region.uk : undefined;
   const groups = useMemo(
     () =>
@@ -51,9 +53,10 @@ export default function TopBar({ routes }: { routes: string[] }) {
         personal,
         selfEmployed,
         landlord,
+        driver,
         uk,
       }),
-    [routes, featureKey, kind, personal, selfEmployed, landlord, uk],
+    [routes, featureKey, kind, personal, selfEmployed, landlord, driver, uk],
   );
 
   return (

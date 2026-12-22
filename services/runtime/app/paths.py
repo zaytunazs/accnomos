@@ -28,6 +28,7 @@ INVOICES = f"{SALES}/invoices"
 SENT = f"{INVOICES}/sent"
 CREDIT_NOTES = f"{SALES}/credit-notes"  # app/credit_notes.py; created when the first credit note is saved
 CREDIT_NOTES_SENT = f"{CREDIT_NOTES}/sent"
+DRIVER_STATEMENTS = f"{SALES}/driver-statements"  # app/driver.py; created when the first one is recorded
 QUOTES = f"{SALES}/quotes"  # app/quotes.py; created when the first quote is saved
 QUOTES_SENT = f"{QUOTES}/sent"
 STATEMENTS = f"{SALES}/statements"  # app/statements.py: the exact PDF each customer statement email carried
@@ -48,6 +49,9 @@ ARCHIVE_SYSTEM = f"{SYSTEM}/archive"  # app/archive.py: runs and the redirect ma
 #: MTD Income Tax (self-employment) submission receipts and HMRC calculations, by tax year (app/routes_itsa.py).
 ITSA = f"{SYSTEM}/itsa"
 PROPERTY = f"{SYSTEM}/Property"  # app/property.py: let properties, tags, landlord settings, MTD submissions
+DRIVER = f"{SYSTEM}/Driver"  # app/driver.py: private hire earnings statements, driver settings
+PENSIONS = f"{SYSTEM}/Pensions"  # app/pensions.py: the user's own pensions and what goes into them
+RENEWALS = f"{SYSTEM}/Renewals"  # app/renewals.py: licences, MOTs, certificates and their expiry dates
 
 # Made when first used, never at setup (app/archive.py, app/backups.py, app/files.py).
 ARCHIVE = "Archive"  # Archive/{year}/ keeps the same subfolders; Archive/{year}.zip is an extra copy

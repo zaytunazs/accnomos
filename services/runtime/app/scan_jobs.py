@@ -315,13 +315,19 @@ async def start(
     names: list[str] | None = None,
     source: Source = "upload",
 ) -> ScanJob:
-    """A job over `names` in 00 Inbox (all readable files when None), started in the background."""
+    """A job over `names` in 00 Inbox (all readable files when None), started in the background. A driver's emailed
+    earnings statements are left for the Driving page (app/driver.py) unless the user picked the file."""
+    from app.driver import held_back  # lazy: driver imports app/files.py, which imports the scan's neighbours
+
     owner = books.cache_key or ""
     busy = claimed(owner)
+    held = await held_back(books) if names is None or source == "email" else frozenset()
+    if names is not None:
+        names = [n for n in names if f"{INBOX}/{n}" not in held]
     files = [
         f
         for f in await books.list_files(INBOX)
-        if readable(f.name) and (names is None or f.name in names) and f.path not in busy
+        if readable(f.name) and (names is None or f.name in names) and f.path not in busy and f.path not in held
     ]
     files.sort(key=lambda f: (names.index(f.name) if names else 0, f.name))
     job = ScanJob(

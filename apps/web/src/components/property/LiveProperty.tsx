@@ -9,14 +9,17 @@ import { LoadingSkeleton, RuntimeErrorNote, isAuthError, isServerError } from "@
 import FilingOff from "@/components/filing/FilingOff";
 import { useHmrcStatus } from "@/lib/hmrc-status";
 import { clientFacts, disconnect, finishConnect, loadTokens, startConnect, takeCallback } from "@/lib/hmrc";
-import { gbp, ukDate } from "@/lib/runtime";
+import Renewals from "@/components/renewals/Renewals";
+import { ukDate } from "@/lib/runtime";
+import { button, card, h2, input, label, londonToday, pounds, quiet, toPence } from "@/components/forms/ui";
+import Tenants from "./Tenants";
 import {
   BUSINESS_ID_RE,
   NINO_RE,
-  landlordOn,
   property,
   propertyHmrc,
   taxYearOf,
+  useLandlordOn,
   type CategoryKey,
   type RtProperty,
   type RtPropertyCategory,
@@ -28,18 +31,7 @@ import {
   type RtPropertySummary,
 } from "@/lib/property";
 
-const pounds = (pence: number) => (pence < 0 ? `-${gbp(-pence / 100)}` : gbp(pence / 100));
-const londonToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
-/** "12.50" -> 1250; null when it is not a plain amount of pounds and pence. */
-const toPence = (text: string): number | null => (/^\d{1,9}(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text) * 100) : null);
 const percent = (bp: number) => `${(bp / 100).toLocaleString("en-GB", { maximumFractionDigits: 2 })}%`;
-
-const input = "h-11 min-w-0 rounded-xl border border-border bg-white px-3 text-[15px]";
-const button = "h-11 rounded-xl bg-teal px-5 text-[15px] font-bold text-white disabled:opacity-60";
-const quiet = "h-11 rounded-xl border border-border bg-white px-4 text-[15px] font-bold disabled:opacity-60";
-const card = "rounded-2xl border border-border bg-white p-4 sm:p-5";
-const h2 = "text-[19px] font-extrabold text-ink";
-const label = "flex flex-col gap-1 text-sm font-bold text-ink";
 
 const USE_LABEL: Record<RtPropertyIn["use"], string> = {
   residential: "Residential let",
@@ -59,12 +51,13 @@ export default function LiveProperty() {
     if (callback && window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }, [callback]);
   const account = useAccount();
-  const [shown, setShown] = useState<boolean | null>(null);
+  const shown = useLandlordOn(); // turns on by itself once a landlord's own profile has been read
+  const [read, setRead] = useState(false);
   useEffect(() => {
-    queueMicrotask(() => setShown(landlordOn()));
+    queueMicrotask(() => setRead(true));
   }, []);
 
-  if (shown === null || account === undefined) return <LoadingSkeleton lines={3} label="Loading Property…" />;
+  if (!read || account === undefined) return <LoadingSkeleton lines={3} label="Loading Property…" />;
   if (!shown)
     return (
       <p className={`${card} text-[15px] leading-7 text-muted`}>
@@ -383,6 +376,9 @@ function Signed({ account, callback }: { account: AccountInfo; callback: Callbac
           </button>
         </section>
       )}
+
+      {props.length > 0 && <Tenants account={account} properties={props} onPosted={() => void load().catch(fail)} entriesKey={entries.map((e) => `${e.event_id}${e.undone}`).join()} />}
+      {props.length > 0 && <Renewals account={account} area="property" properties={props} />}
 
       {summary && <YearSummary summary={summary} />}
 
