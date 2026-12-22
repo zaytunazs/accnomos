@@ -351,7 +351,7 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=("local", "key"), default="local")
+    ap.add_argument("--mode", choices=("local", "key", "auto"), default="local", help="auto: the AI_PROVIDERS chain")
     ap.add_argument("--model", default=None, help="override OLLAMA_MODEL / MODEL_API_MODEL")
     ap.add_argument("--limit", type=int, default=0, help="0 = all")
     ap.add_argument("--messy", action="store_true", help="phone-photo style renders")

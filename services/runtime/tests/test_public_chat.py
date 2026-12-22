@@ -302,6 +302,17 @@ def test_public_chat_defaults_to_local_mode_never_the_operators_key(monkeypatch:
     assert cfg.mode == "local" and cfg.api_key is None
 
 
+def test_public_chat_uses_our_own_model_server_and_no_paid_backup(monkeypatch: pytest.MonkeyPatch):
+    for name in ("ACCNOMOS_TEST_MODE", "PUBLIC_CHAT_AI_MODE", "PUBLIC_CHAT_MODEL", "SPARK_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AI_PROVIDERS", "spark,anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "backup-key-should-not-be-used")
+    monkeypatch.setenv("SPARK_LLM_BASE", "http://models.test/v1")
+    cfg = pc.public_config()
+    assert [c.provider for c in cfg.chain()] == ["spark"]
+    assert cfg.base_url == "http://models.test/v1" and cfg.model == "qwen4-35b-a3b" and cfg.api_key is None
+
+
 def test_rate_limit_per_address(model: FakeModel, monkeypatch: pytest.MonkeyPatch):
     now = [0.0]
     monkeypatch.setattr(pc, "LIMITER", TokenBucket(3, clock=lambda: now[0]))

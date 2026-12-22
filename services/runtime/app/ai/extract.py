@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 from app.ai import anthropic, chain
 from app.ai.config import AiConfig
-from app.schemas import CATEGORIES, CODE_CATEGORIES, ExtractedDoc, extraction_json_schema
+from app.schemas import CATEGORIES, CODE_CATEGORIES, ExtractedDoc, ServedBy, extraction_json_schema
 
 TIMEOUT_S = 180.0
 SUPPORTED_MIME = {"image/jpeg", "image/png", "image/webp"}
@@ -72,9 +72,10 @@ def user_message(prompt: str, b64: str | None, mime: str | None, text: str | Non
 class ExtractionError(RuntimeError):
     """The model call failed or returned something we cannot parse/validate."""
 
-    def __init__(self, message: str, raw: str | None = None) -> None:
+    def __init__(self, message: str, raw: str | None = None, served: ServedBy | None = None) -> None:
         super().__init__(message)
         self.raw = raw
+        self.served = served  # who gave the reply that could not be used; None when nobody answered
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
@@ -223,14 +224,18 @@ async def extract_document(
         raise ExtractionError(f"{cfg.mode} backend timed out") from exc
     elapsed = time.perf_counter() - t0
 
-    obj = parse_model_json(text_out)
+    try:
+        obj = parse_model_json(text_out)
+    except ExtractionError as exc:
+        exc.served = served
+        raise
     normalise_rates(obj)
     if obj.get("category_guess") in CODE_CATEGORIES:  # only code writes these (e.g. the mileage allowance)
         obj["category_guess"] = "Sundry"
     try:
         doc = ExtractedDoc.model_validate(obj)
     except ValidationError as exc:
-        raise ExtractionError(f"Model JSON failed validation: {exc}", raw=text_out) from exc
+        raise ExtractionError(f"Model JSON failed validation: {exc}", raw=text_out, served=served) from exc
 
     meta = {
         "backend": served.provider if cfg.in_chain else cfg.mode,

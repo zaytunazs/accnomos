@@ -23,7 +23,7 @@ import httpx
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from app.ai import chain, providers
+from app.ai import chain, providers, second_look
 from app.ai.config import AiConfig, is_test_mode
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -77,7 +77,8 @@ async def _probe(c: AiConfig) -> tuple[str, str, int | None]:
             if c.mode == "key":
                 page = "?limit=1000" if c.provider == "anthropic" else ""  # the Messages API's model list pages by 20
                 r = await client.get(f"{c.base_url}/models{page}", headers=c.auth_headers())
-                names = [m.get("id") for m in (r.json().get("data") or [])] if r.status_code == 200 else []
+                names = [str(m.get("id")) for m in (r.json().get("data") or [])] if r.status_code == 200 else []
+                names = [n.removeprefix("models/") for n in names]  # Google lists its ids as models/<id>
             else:
                 r = await client.get(f"{c.base_url}/api/tags", headers=c.auth_headers())
                 names = [m.get("name") for m in (r.json().get("models") or [])] if r.status_code == 200 else []
@@ -194,6 +195,7 @@ def reset() -> None:
     _cache, _last_warm = None, None
     chain.BREAKER.reset()
     chain.RECENT.clear()
+    second_look.reset()
 
 
 # --------------------------------------------------------------------------- #
@@ -219,6 +221,7 @@ class AiStatus(BaseModel):
     recommended: str
     verifier_provider: str
     stt: list[dict[str, Any]]
+    second_look: dict[str, str | int]  # provider or "off", per_day, used_today (app/ai/second_look.py)
     calls: list[chain.CallRecord]
 
 
@@ -232,5 +235,6 @@ async def ai_status(_admin: str = Depends(require_ai_admin)) -> AiStatus:
         recommended=providers.RECOMMENDED,
         verifier_provider=verifier_provider(os.environ),
         stt=stt.describe(),
+        second_look=second_look.describe(),
         calls=chain.recent(),
     )
