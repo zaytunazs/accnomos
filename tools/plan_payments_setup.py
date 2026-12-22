@@ -1,6 +1,6 @@
 """Set up plan payments in the business's own Stripe and PayPal accounts, and save the ids in the server's .env.
 
-    uv run --env-file .env python tools/plan_payments_setup.py stripe paypal --write .env [--live]
+    uv run --all-packages --env-file .env python tools/plan_payments_setup.py stripe paypal --write .env [--live]
 
 Without `--live` it uses the shared test keys (STRIPE_SECRET_KEY sk_test_…, PayPal's sandbox); with it, only the live
 keys in PLANS_STRIPE_SECRET_KEY and PLANS_PAYPAL_… . Either way the .env then holds the ids of that one mode, so run it

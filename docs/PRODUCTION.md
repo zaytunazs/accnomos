@@ -182,7 +182,7 @@ PayPal could also come through Stripe (https://docs.stripe.com/payments/paypal/a
 
 **What the setup script does.** On the server, in the folder with `.env`:
 
-    uv run --env-file .env python tools/plan_payments_setup.py stripe paypal --write .env [--live]
+    uv run --all-packages --env-file .env python tools/plan_payments_setup.py stripe paypal --write .env [--live]
 
 It makes the Stripe prices, webhook and customer portal settings, and PayPal's product, plans and webhook, then saves the ids and
 the webhook secret in `.env`. It takes no money and turns nothing on. Without `--live` it uses the test keys. `.env` holds
