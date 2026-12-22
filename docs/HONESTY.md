@@ -359,6 +359,28 @@ project venv (no `python3` on this machine's PATH). `ruff` has not been run.
 - **Self-employment overlap:** branch `claude/self-employment` maps 4000–4899 to turnover and 8000–8099 to depreciation; the property accounts (4700–4740, 8500–8580) would be counted there too when both are merged, unless its mapping skips them (noted in `docs/reviews/landlords/REVIEW.md`).
 - **Android:** nothing yet; the Property page is web only.
 
+## Tenants and rent due
+
+- **Rent owed is arithmetic on your own entries** (`services/runtime/app/tenancies.py`): rent days since the date you chose, less the rent in the books for that property. A payment that reached the bank but was never recorded shows as owed. With several tenants on one property an entry with no tenant named waits to be placed. A part period at the start or end is not worked out, and a rent change is one new amount for the whole count, so end the tenancy and start another when the rent goes up.
+- **Deposits and certificates are what you type.** Nothing is checked with a deposit scheme, the Gas Safe register or the EPC register. The 30-day reminder is the England and Wales rule (gov.uk/tenancy-deposit-protection); Scotland and Northern Ireland differ.
+
+## Private hire drivers
+
+- **No live connection to Uber, Bolt, Addison Lee or FREENOW.** Uber's Driver API is limited access, by application, and no public earnings API was found for the others (checked 22 Dec 2026). Statements come in by email intake, upload or typing.
+- **Not tried on a real statement.** The reader (`app/ai/driver_read.py`) and the sender-domain rules (`app/driver.py`) are tested on made-up text only. No real Uber, Bolt or Addison Lee document has been read, so expect to correct the draft. A statement is saved only when it adds up, and only by the user. Multi-page PDFs are read as other documents are.
+- **Not for VAT-registered drivers** (refused with the reason). Fares are posted with VAT code O.
+- **A week that ends with money owed to the platform** (more commission than card fares, on cash jobs) cannot be saved: the amount paid cannot be below zero. Record it with a manual journal.
+- **Costs:** commission posts to `5410 Platform commission`, tolls to Travel, vehicle rent to Motor expenses. The mileage allowance and vehicle costs are both shown if both are recorded; the page warns, it does not choose. "Left after these costs" leaves out every other receipt.
+- **The thresholds count sales in these books only.** The VAT line is the last 12 months to today; rent is not added to the Making Tax Digital line, and the note says to count it.
+
+## My pension
+
+- **Records only** (`services/runtime/app/pensions.py`): nothing posts to the ledger, nothing is sent, and no pension provider is connected. Values and payments are typed, or taken from a bank line that contains the words the user gave.
+- **Not worked out:** the tapered allowance, unused allowance from earlier years (typed in), defined benefit growth, the tax charge on an excess, and higher-rate relief in pounds. Relief at source is 25% of what was paid (20% of the gross) at any earnings level; a warning shows when payments pass the earnings the user typed.
+- **Rules checked on gov.uk on 22 Dec 2026** for 2023-24 to 2026-27. A later tax year shows the 2026-27 allowance with a warning.
+
+**Drivers, tenants and My pension: Android** has nothing yet; these pages are web only, and work in a phone's browser.
+
 ## Inbox, calendar, planner
 
 - Not run against a real mailbox, calendar or address book. Admin consent for `Contacts.Read` on work accounts is untested.

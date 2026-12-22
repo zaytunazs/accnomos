@@ -157,7 +157,7 @@ const ALL_FEATURES: Feature[] = [
   {
     id: "vehicles",
     title: "Vehicles and mileage",
-    does: "The Vehicles page lists personal and business-owned vehicles and a mileage log (vehicle, date, from, to, miles in 0.1 steps, purpose). Business miles build up the HMRC approved allowance (cars and vans 45p to 10,000 miles then 25p; motorbikes 24p; bikes 20p). Claim this quarter’s mileage makes one expense proposal per quarter for you to approve in Review.",
+    does: "The Vehicles page lists personal and business-owned vehicles and a mileage log (vehicle, date, from, to, miles in 0.1 steps, purpose). Business miles build up the HMRC approved allowance (cars and vans 55p to 10,000 miles then 25p; motorbikes 24p; bikes 20p). Claim this quarter’s mileage makes one expense proposal per quarter for you to approve in Review.",
     ai: "No AI.",
     code: "Code holds the rate table in one place, works out the allowance per tax year (6 April to 5 April), locks claimed journeys until the claim is undone, and tags fuel receipts to your only active business vehicle at scan time.",
     limits: "The fuel scale charge is not worked out: ask your accountant.",

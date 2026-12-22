@@ -13,7 +13,7 @@ export default function VehiclesPage() {
           </p>
         </div>
         <ExplainMore title="How mileage claims work" anchor="vehicles">
-          Allowances come from one HMRC rate table in code (45p/25p, 24p, 20p). A quarterly claim is a proposal you approve in Review, never automatic, and claimed journeys lock until the claim is undone.
+          Allowances come from one HMRC rate table in code (55p/25p, 24p, 20p). A quarterly claim is a proposal you approve in Review, never automatic, and claimed journeys lock until the claim is undone.
         </ExplainMore>
       </div>
       <LiveVehicles />

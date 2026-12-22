@@ -123,3 +123,9 @@ Accnomos. Accounting, intelligently done. Your books stay in your OneDrive. Samp
 ## Meta description
 
 Bookkeeping for UK small firms: AI reads the paperwork, you approve, code does the VAT. Books kept in your OneDrive. (118 characters)
+
+## Pages for one kind of customer
+
+`/private-hire-drivers` and `/landlords` (`apps/web/src/components/marketing/AudiencePage.tsx`; the words are in each
+page file). Say what the page does today, then what it does not do. Never say or suggest that Accnomos connects to Uber,
+Bolt, Addison Lee or a deposit scheme. When a claim changes here, change `services/runtime/app/public_kb.md` too.

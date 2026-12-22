@@ -9,6 +9,8 @@ const SITE = "https://accnomos.com";
 const PUBLIC_PAGES = [
   "/",
   "/how-it-works",
+  "/private-hire-drivers",
+  "/landlords",
   "/help",
   "/try",
   "/join",

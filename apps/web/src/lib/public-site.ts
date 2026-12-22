@@ -8,7 +8,7 @@
  * is the demo guide (inside a demo sandbox, which counts as signed in, it keeps the app shell and the demo bar);
  * `/ai-models` says which AI model does which job.
  */
-export const PUBLIC_PATHS = new Set(["/", "/how-it-works", "/ai-models", "/pricing", "/privacy", "/terms", "/demo", "/join"]);
+export const PUBLIC_PATHS = new Set(["/", "/how-it-works", "/private-hire-drivers", "/landlords", "/ai-models", "/pricing", "/privacy", "/terms", "/demo", "/join"]);
 
 /** The help centre (/help and every /help/<article>) is public too. */
 export const isPublicPath = (path: string) => PUBLIC_PATHS.has(path) || path === "/help" || path.startsWith("/help/");

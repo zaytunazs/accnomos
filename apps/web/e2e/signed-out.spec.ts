@@ -20,7 +20,7 @@ const CONNECT_PAGES = new Set(["/connect", "/connect/ai", "/connect/business", "
 // SAMPLE banner (the landing page shows no sample data, only captioned screenshots) and its CTAs all start with
 // "Sign in" ("Sign in", "Sign in with Microsoft", "Sign in to see your books"). The sample Home on /try keeps
 // "Connect your OneDrive".
-const PUBLIC = new Set(["/", "/how-it-works", "/ai-models", "/privacy", "/terms", "/demo", "/join", "/pricing", "/help"]);
+const PUBLIC = new Set(["/", "/how-it-works", "/private-hire-drivers", "/landlords", "/ai-models", "/privacy", "/terms", "/demo", "/join", "/pricing", "/help"]);
 const ctaName = (route: string) =>
   PUBLIC.has(route) ? "Sign in" : route === "/try" ? "Connect your OneDrive" : "Sign in to see your books";
 

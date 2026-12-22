@@ -142,7 +142,7 @@ export default function LiveVehicles() {
           <SignInCta />
           <span>
             to keep your vehicles and mileage log in your own OneDrive. Personal cars and vans used
-            for business earn 45p a mile for the first 10,000 business miles in the tax year, then 25p; motorcycles 24p;
+            for business earn 55p a mile (45p before 6 April 2026) for the first 10,000 business miles in the tax year, then 25p; motorcycles 24p;
             bicycles 20p.
           </span>
         </p>

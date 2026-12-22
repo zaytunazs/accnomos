@@ -15,7 +15,7 @@ import ScreenTabs from "./ScreenTabs";
  */
 
 /** Who it is for (WhoFor): only what this build does for each, with what it does not do said plainly. */
-const AUDIENCES = [
+const AUDIENCES: { title: string; body: string; href?: string; link?: string }[] = [
   {
     title: "Small businesses",
     body: "Receipts, invoices, bank, VAT returns, reports and pay-run estimates for a limited company or a partnership.",
@@ -26,7 +26,15 @@ const AUDIENCES = [
   },
   {
     title: "Landlords",
-    body: "Rent, letting-agent statements and property bills in the same approve-first books, with the UK property income figures for each property worked out by code.",
+    body: "Rent, letting-agent statements and property bills in the same approve-first books, with who owes rent, when certificates run out, and the UK property income figures for each property worked out by code.",
+    href: "/landlords",
+    link: "Accnomos for landlords",
+  },
+  {
+    title: "Private hire drivers",
+    body: "Weekly statements from Uber, Bolt, Addison Lee and other operators with the fares and commission recorded properly, business miles, and licence dates.",
+    href: "/private-hire-drivers",
+    link: "Accnomos for drivers",
   },
   {
     title: "Personal finances",
@@ -365,6 +373,11 @@ function WhoFor() {
             <li key={a.title} className="border-l-2 border-brass pl-4">
               <h3 className="font-extrabold">{a.title}</h3>
               <p className="mt-1 text-[15px] leading-relaxed text-muted">{a.body}</p>
+              {a.href && (
+                <Link href={a.href} className="mt-1 inline-block text-[15px] font-bold text-teal-dark underline underline-offset-2 hover:text-teal">
+                  {a.link}
+                </Link>
+              )}
             </li>
           ))}
         </ul>

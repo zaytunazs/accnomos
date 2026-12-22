@@ -143,6 +143,8 @@ def test_a_vat_registered_profile_is_refused(client: TestClient) -> None:
         ("2026-10-20_mail.uber.com_Your weekly earnings statement.eml.txt", "uber"),
         ("2026-11-02_bolt.eu_monthly-report.pdf", "bolt"),
         ("Addison Lee week 42.pdf", "addison_lee"),
+        ("Driver statement week 42.pdf", "other"),
+        ("Driver statement uber oct.pdf", "uber"),
         ("2026-10-20_uber.com_Your Tuesday evening trip with Uber.eml.txt", None),
         ("2026-10-20_uber.com_Your Uber Eats order.eml.txt", None),
         ("Screwfix nuts and bolts.pdf", None),

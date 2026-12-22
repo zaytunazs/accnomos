@@ -88,7 +88,11 @@ _SENDER = re.compile(
     r"_(?:[a-z0-9-]+\.)*(?P<freenow>free-?now\.com)_",
     re.I,
 )
-_NAMED = re.compile(r"(?P<addison_lee>addison[ _-]?lee)|(?<![a-z])(?P<uber>uber)(?![a-z])|(?<![a-z])(?P<bolt>bolt)(?![a-z])", re.I)
+_NAMED = re.compile(
+    r"(?P<addison_lee>addison[ _-]?lee)|(?<![a-z])(?P<uber>uber)(?![a-z])|(?<![a-z])(?P<bolt>bolt)(?![a-z])", re.I
+)
+#: What the Driving page puts in front of a file uploaded there (apps/web LiveDriving.tsx), so it waits there too.
+UPLOAD_PREFIX = "driver statement "
 #: A passenger's own receipt from the same senders is a purchase and belongs in Review.
 _PASSENGER = re.compile(r"\btrip with\b|\bride with\b|\byour .*\b(trip|ride|order)\b|uber eats|receipt", re.I)
 
@@ -132,7 +136,9 @@ def platform_of(name: str) -> Platform | None:
     if _PASSENGER.search(name.replace("_", " ")):
         return None
     m = _SENDER.search(name) or _NAMED.search(name)
-    return next((k for k, v in m.groupdict().items() if v), None) if m else None  # type: ignore[return-value]
+    if m:
+        return next((k for k, v in m.groupdict().items() if v), None)  # type: ignore[return-value]
+    return "other" if name.lower().startswith(UPLOAD_PREFIX) else None
 
 
 async def waiting(books: Books) -> list[InboxFile]:

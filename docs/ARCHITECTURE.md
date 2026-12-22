@@ -144,6 +144,10 @@ Books.xlsx still show the path as it was saved.
 | `Import/sources/<sha256>-<name>` | each export uploaded to the import, as it came | written once |
 | `Import/opening.json` | the import in force: the opening entry's id, the mapping used, the open invoices and bills (read by `app/contacts.py` as documents on account), contacts added, the reconciliation file | rewritten; undo marks it undone |
 | `Property/properties.json`, `tags.json`, `settings.json`, `submissions.json` | let properties and owners' shares; event id → property (and category); landlord mode, quarters, finance costs brought forward, HMRC business id; UK property updates sent to the sandbox (`app/property.py`, `app/routes_property.py`) | rewritten (tags updated per entry; submissions keep the last 200) |
+| `Property/tenancies.json`, `rent.json` | tenants, rent and deposits; rent event id → tenancy (`app/tenancies.py`) | rewritten |
+| `Driver/settings.json`, `statements.json`, `readings.json` | driver pages on or off and files sent to Review; recorded earnings statements with their event ids; AI readings by document hash (`app/driver.py`) | rewritten; the last 3,000 statements and 200 readings |
+| `Pensions/pensions.json` | the user's own pensions, values, payments in and allowance settings (`app/pensions.py`) | rewritten |
+| `Renewals/renewals.json` | licence, MOT and certificate dates (`app/renewals.py`) | rewritten |
 | `Settings/files.json` | `backup_keep` (default 12), `monthly_backup` (default off) | rewritten |
 | `profile.json` | what these books are: name, kind (`company`, `sole_trader`, `personal`), kind settings, other linked accounts by sign-in name (`app/profile.py`, `PUT /profile`) | rewritten whole |
 | `close/<yyyy-mm>.json` | the month-end close: the last 10 runs (steps, findings, card summaries; never the signed cards) and every close record (who, when, the snapshot and its SHA-256) | updated; close records are only appended |

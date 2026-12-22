@@ -50,6 +50,35 @@ Payroll is worked out and exported; Accnomos does not send payroll (RTI) to HMRC
 is no multi-currency bookkeeping.
 Keywords: invoice, invoices, invoicing, quote, quotes, send, outlook, email, payment, part payment, credit note, refund, bank, statement, csv, import, reconcile, reconciliation, rules, contacts, customers, suppliers, duplicates, reports, profit, loss, balance sheet, aged, debtors, creditors, trend, audit, jobs, timesheets, mileage, vehicles, payroll, rti, cis, multi-currency, currency
 
+## Private hire drivers {#drivers}
+
+Private hire drivers can record the statements that Uber, Bolt, Addison Lee or another operator gives them. Upload a PDF
+or photo, type the figures in, or let statements that come by email, such as Addison Lee's weekly invoices, be picked up
+by email intake. The AI fills in the figures, code checks that they add up, and you check and save. Fares before
+commission go in as sales, and commission, tolls and vehicle rent as costs. The Driving page also shows each platform's
+year, a mileage log, how near your fares are to the VAT and Making Tax Digital limits, and the dates your licences, MOT
+and insurance run out. Accnomos does not sign in to Uber, Bolt or Addison Lee and is not connected with them. The
+statement form is not for drivers registered for VAT. Switch it on in Settings, Business, I drive private hire. It is on
+the web, and works in a phone's browser.
+Keywords: driver, drivers, driving, private hire, minicab, taxi, cab, uber, bolt, addison lee, freenow, free now, ola, fare, fares, commission, trip, trips, statement, weekly, earnings, pco, licence, mot, mileage
+
+## Landlords {#landlords}
+
+Landlords can keep a register of properties with joint owners' shares, record rent and costs in HMRC's property
+categories, and see the profit and the tax reduction on mortgage interest. Add tenants to see rent due, rent received
+and who is behind, and note the deposit and the scheme that protects it. Gas safety, electrical, EPC, insurance and
+licence dates show the days left. Accnomos does not collect rent, write tenancy agreements, or check a deposit or
+certificate with anyone. It does not send figures to HMRC. Switch it on in Settings, Business, I let property.
+Keywords: landlord, landlords, rent, rental, tenant, tenants, tenancy, arrears, deposit, property, properties, let, letting, buy to let, hmo, gas safety, eicr, epc, certificate, mortgage interest
+
+## Your own pension {#my-pension}
+
+My pension keeps a record of your own pensions: what each is worth, the payments you and your employer make, the basic
+rate tax relief a provider adds, and how much of the annual allowance is left. It can spot pension payments in your bank
+statements. It is a record, not advice: Accnomos moves no money and does not connect to pension providers. Workplace
+pensions for your staff are part of payroll.
+Keywords: pension, pensions, sipp, retirement, contribution, contributions, annual allowance, tax relief, workplace pension, state pension
+
 ## PayPal {#paypal}
 
 You can put your own PayPal.me link on your invoices, so a customer can pay from the PDF or email. Where Settings,
