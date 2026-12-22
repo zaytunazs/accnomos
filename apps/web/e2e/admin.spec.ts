@@ -43,7 +43,7 @@ test.describe("administrator", () => {
     await expect(page.getByRole("heading", { name: "amy@bramblejoinery.example" })).toBeVisible();
     await expect(page.getByText("Free trial", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Usage history" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Stripe" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Payments" })).toBeVisible();
 
     await page.getByLabel("Change plan").selectOption("ultimate");
     await page.getByRole("button", { name: "Change", exact: true }).click();
@@ -78,6 +78,9 @@ test.describe("administrator", () => {
 
   test("Plans, Analytics, Bug reports and the Audit log render", async ({ page }) => {
     await page.goto("/admin/plans");
+    await page.getByRole("button", { name: "Sync prices to Stripe" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Stripe prices made for starter, comprehensive, ultimate." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sync prices to Stripe" })).toHaveCount(0);
     await expect(page.locator('[data-plan-edit="starter"]')).toContainText("£10");
     await expect(page.getByText(/creates a new Stripe price/).first()).toBeVisible();
     await page.goto("/admin/analytics");

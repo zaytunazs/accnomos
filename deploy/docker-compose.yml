@@ -91,7 +91,7 @@ services:
       BANKFEEDS_LIVE: ${BANKFEEDS_LIVE:-0}
       PUBLIC_CHAT_PER_MIN: ${PUBLIC_CHAT_PER_MIN:-6}
       PUBLIC_CHAT: ${PUBLIC_CHAT:-on}
-      # Accounts and admin (Supabase registry), payments (PayPal default; Stripe hidden), bill pay and add-ons. Empty =
+      # Accounts and admin (Supabase registry), payments (plans: PAYMENTS_PROVIDER, e.g. stripe,paypal; invoice links: PayPal, Stripe hidden), bill pay and add-ons. Empty =
       # that part is off. Secrets come from .env only (deploy/README.md); never commit them.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       SUPABASE_URL: ${SUPABASE_URL:-}

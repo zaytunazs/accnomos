@@ -110,7 +110,7 @@ test.describe("signed in", () => {
     await page.evaluate(() =>
       window.localStorage.setItem(
         "accnomos.test.billing",
-        JSON.stringify({ account: { payments_provider: "paypal", has_payment_account: true, status: "active", plan_code: "starter", billing_interval: "month", current_period_end: "2026-12-11T10:00:00Z" } }),
+        JSON.stringify({ account: { payments_provider: "paypal", has_payment_account: true, subscribed: true, status: "active", plan_code: "starter", billing_interval: "month", current_period_end: "2026-12-11T10:00:00Z" } }),
       ),
     );
     await page.goto("/settings#plan-billing");
@@ -127,6 +127,50 @@ test.describe("signed in", () => {
     await page.goto("/settings#plan-billing");
     await panel.getByRole("button", { name: "Manage in PayPal" }).click();
     await expect.poll(async () => (await calls(page)).some((c) => c.path === "/billing/portal")).toBe(true);
+  });
+
+  test("Plan & billing with both: pick card or PayPal, then the plan stays with the one chosen", async ({ page }) => {
+    // a runtime with PAYMENTS_PROVIDER=stripe,paypal; an abandoned card checkout left a customer at Stripe
+    const both = { payments_provider: "stripe", payments_providers: ["stripe", "paypal"], has_payment_account: true };
+    await page.addInitScript((account) => {
+      if (!window.localStorage.getItem("accnomos.test.billing")) window.localStorage.setItem("accnomos.test.billing", JSON.stringify({ account }));
+    }, both);
+    const seed = (account: object) => page.evaluate((a) => window.localStorage.setItem("accnomos.test.billing", JSON.stringify({ account: a })), account);
+    const sent = async (path: string) => (await calls(page)).filter((c) => c.path === path).map((c) => c.body);
+    await page.goto("/settings");
+    const panel = await settingsTab(page, "Plan & billing");
+    const how = panel.getByRole("radiogroup", { name: "How to pay" });
+    await expect(how.getByRole("radio", { name: "Card" })).toHaveAttribute("aria-checked", "true");
+    await expect(panel.getByLabel("Promo code (optional)")).toBeVisible();
+    await expect(panel.getByText(/Payment is taken by Stripe/)).toBeVisible();
+    await panel.getByRole("button", { name: "Subscribe by card" }).click();
+    await expect.poll(() => sent("/billing/checkout")).toEqual([{ plan_code: "comprehensive", interval: "month", provider: "stripe" }]);
+
+    await page.goto("/settings#plan-billing");
+    await how.getByRole("radio", { name: "PayPal" }).click();
+    await expect(panel.getByLabel("Promo code (optional)")).toHaveCount(0);
+    await expect(panel.getByText(/Pay by card to use it/)).toBeVisible();
+    await panel.getByRole("button", { name: "Subscribe with PayPal" }).click();
+    await expect.poll(async () => (await sent("/billing/checkout"))[1]).toEqual({ plan_code: "comprehensive", interval: "month", provider: "paypal" });
+
+    await page.goto("/settings#plan-billing");
+    await panel.getByRole("button", { name: "Buy 100 documents with PayPal" }).click();
+    await expect.poll(() => sent("/billing/topup")).toEqual([{ provider: "paypal" }]);
+
+    // subscribed: no choice any more
+    const plan = { ...both, subscribed: true, status: "active", plan_code: "starter", billing_interval: "month", current_period_end: "2027-01-11T10:00:00Z" };
+    await page.goto("/settings#plan-billing");
+    await seed({ ...plan, payments_provider: "paypal" });
+    await page.reload();
+    await expect(panel.getByRole("button", { name: "Manage in PayPal" })).toBeEnabled();
+    await expect(panel.getByRole("button", { name: "Change plan" })).toBeVisible();
+    await expect(how).toHaveCount(0);
+
+    // a card plan set to end is resumed at Stripe, not bought again
+    await seed({ ...plan, cancel_at_period_end: true });
+    await page.reload();
+    await expect(panel.getByText(/Resume it under Manage card/)).toBeVisible();
+    await expect(panel.getByRole("button", { name: /Subscribe|Change plan|Upgrade|Cancel plan/ })).toHaveCount(0);
   });
 
   test("the reminder banner shows in the last 14 days of the trial", async ({ page }) => {

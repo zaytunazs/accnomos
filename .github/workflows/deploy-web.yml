@@ -26,6 +26,9 @@ jobs:
       NEXT_PUBLIC_LIVE_PAYPAL: ${{ vars.LIVE_PAYPAL || '' }}
       NEXT_PUBLIC_LIVE_BANK_FEEDS: ${{ vars.LIVE_BANK_FEEDS || '' }}
       NEXT_PUBLIC_LIVE_EBAY: ${{ vars.LIVE_EBAY || '' }}
+      # Who takes payment for plans, as the server's PAYMENTS_PROVIDER (e.g. stripe,paypal): the pricing and privacy
+      # pages name them. Set the repo variable when the server's is set.
+      NEXT_PUBLIC_PAYMENTS_PROVIDER: ${{ vars.PAYMENTS_PROVIDER || 'none' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

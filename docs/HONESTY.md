@@ -732,7 +732,9 @@ every sharing call ran against httpx mocks shaped like the Microsoft Learn examp
 
 - **Owner decision:** PayPal is the default payment handler. Stripe stays in the code but is hidden: invoice links
   offer PayPal, then PayPal.me; Stripe only with `STRIPE_VISIBLE=1` (or to a user who already linked one, so it can be
-  disconnected). Plan billing runs on PayPal with `PAYMENTS_PROVIDER=paypal`.
+  disconnected). Plan billing: superseded on 22 Dec 2026, customers choose Stripe or PayPal
+  (`PAYMENTS_PROVIDER=stripe,paypal`). That choice, and stopping a second subscription, are checked against fakes only
+  (`tests/test_billing_both.py`); nothing has been sent to Stripe or PayPal.
 - **Plan billing on PayPal Subscriptions is checked against fakes only.** `app/billing/paypal_api.py` was written from
   PayPal's published OpenAPI files (Subscriptions v1, Catalog Products v1, Orders v2, Webhooks v1) and pages
   (delayed start, webhook event names), all read 11 Nov 2026, and tested against the fake in `app/billing/fakes.py`

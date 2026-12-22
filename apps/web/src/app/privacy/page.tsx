@@ -1,9 +1,9 @@
-import { BUILD_PAYMENTS_PROVIDER, PROVIDER_NAME, STRIPE_VISIBLE } from "@/lib/payments";
+import { BUILD_PAYMENTS_PROVIDERS, STRIPE_VISIBLE, providerNames } from "@/lib/payments";
 
 export const metadata = { title: "Privacy policy — Accnomos" };
 
 /** Who takes payment for plans in this build (lib/payments.ts): named only when one does. */
-const PAYMENTS = PROVIDER_NAME[BUILD_PAYMENTS_PROVIDER];
+const PAYMENTS = providerNames(BUILD_PAYMENTS_PROVIDERS);
 
 const UPDATED = "22 December 2026";
 
@@ -156,9 +156,11 @@ export default function PrivacyPage() {
         {PAYMENTS && (
           <p>
             <strong>Payments for your Accnomos plan are taken by {PAYMENTS}</strong>
-            {BUILD_PAYMENTS_PROVIDER === "paypal"
-              ? ` (PayPal Subscriptions: you approve the subscription at PayPal, and PayPal takes each payment). PayPal holds your payment method and payment history; we never see your card or your PayPal login. PayPal tells us whether the subscription is active and when a payment is made or fails, and we keep a copy of that status in the registry. PayPal's own privacy statement covers what PayPal does with your details.`
-              : ` (checkout, billing and the customer portal). ${PAYMENTS} holds your card and payment history; we never see or store a card number. ${PAYMENTS} tells us your plan and payment status, and we keep a copy of that status in the registry.`}
+            {BUILD_PAYMENTS_PROVIDERS.length > 1 && ", whichever you choose when you pay"}
+            .{BUILD_PAYMENTS_PROVIDERS.includes("paypal") &&
+              ` With PayPal, you approve the subscription there and PayPal takes each payment. PayPal holds your payment method and payment history; we never see your card or your PayPal login. PayPal tells us whether the subscription is active and when a payment is made or fails, and we keep a copy of that status in the registry. PayPal's own privacy statement covers what PayPal does with your details.`}
+            {BUILD_PAYMENTS_PROVIDERS.includes("stripe") &&
+              ` With Stripe, you pay by card on Stripe's own checkout page. Stripe holds your card and payment history; we never see or store a card number. Stripe tells us your plan and payment status, and we keep a copy of that status in the registry.`}
           </p>
         )}
         <p>
@@ -265,7 +267,7 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-bold">Third parties</h2>
         <ul className="list-disc space-y-2 pl-5">
           <li>Supabase — hosts our account registry (plan, billing status, usage counts, analytics events, problem reports) in a UK or EU region; never your books or financial records.</li>
-          {PAYMENTS && <li>{PAYMENTS} — our payment processor for Accnomos plans; it takes the payments and holds your payment method; we receive your plan and payment status.</li>}
+          {PAYMENTS && <li>{PAYMENTS} — {BUILD_PAYMENTS_PROVIDERS.length > 1 ? "our payment processors for Accnomos plans: the one you choose" : "our payment processor for Accnomos plans; it"} takes the payments and holds your payment method; we receive your plan and payment status.</li>}
           <li>Sentry (EU region) — receives scrubbed error reports, only where error reporting is enabled.</li>
           <li>Microsoft (sign-in and OneDrive) — under your Microsoft account terms.</li>
           <li>Google (sign-in, Google Drive, and Gmail, Calendar and Contacts) — only if you sign in with Google, under your Google account terms.</li>

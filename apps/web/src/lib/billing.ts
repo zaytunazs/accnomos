@@ -4,7 +4,7 @@
  * Prices are pence, ex VAT; UK VAT (20 %) is added at checkout and shown beside them.
  */
 
-import type { PaymentsProvider } from "./payments";
+import type { PaidProvider, PaymentsProvider } from "./payments";
 
 export type PlanCode = "starter" | "comprehensive" | "ultimate";
 export type BillingStatus = "trialing" | "active" | "past_due" | "trial_ended" | "cancelled" | "comped";
@@ -89,8 +89,12 @@ export interface RtAccount {
   limits: PlanLimits;
   own_ai: boolean;
   upgrade_url: string;
-  /** Who takes payment for plans (lib/payments.ts); `none`: nothing can be bought, so no buy buttons. */
+  /** A subscription exists, even one whose first payment is still ahead or that is set to end. */
+  subscribed: boolean;
+  /** Who handles this account's payments (lib/payments.ts); `none`: nothing can be bought, so no buy buttons. */
   payments_provider: PaymentsProvider;
+  /** Everyone the customer can choose to pay through, in the order to show them. */
+  payments_providers: PaidProvider[];
 }
 
 /** GET /account when the runtime has no billing set up: every feature is available without limits. */

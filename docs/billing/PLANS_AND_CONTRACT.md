@@ -4,8 +4,11 @@ Decision log
 - Account registry in **Supabase Postgres** (UK/EU region). It holds account metadata only: email, sign-in kind,
   plan, billing status, trial dates, promo redemptions, monthly usage counts, admin notes and an admin audit log.
   Never books, documents, receipts or tokens for other services.
-- Payments by **PayPal** (owner decision, 11 Nov 2026: PayPal Subscriptions, sandbox first; `PAYMENTS_PROVIDER=paypal`).
-  Stripe (Checkout, Billing, Customer Portal) stays in code, on hold. The provider is the source of truth for payment
+- Payments by **Stripe and PayPal, both offered** (owner decision, 22 Dec 2026; `PAYMENTS_PROVIDER=stripe,paypal`). The
+  customer picks card or PayPal at checkout (`provider`); the subscription's own provider then handles changes,
+  cancelling and its self-service page, told apart by the id (`I-…` PayPal, `sub_…` Stripe). One subscription per
+  account: a second one finished in another tab is stopped from renewing and noted in the admin's audit log
+  (`duplicate_subscription`), and any payment taken for it is refunded by hand. The provider is the source of truth for payment
   state; Supabase mirrors it from verified webhooks. With PayPal: the trial stays ours (the subscription's `start_time`
   is the trial or comp end), UK VAT 20% is added by PayPal (`taxes.percentage` on each plan, ex-VAT prices), the
   subscription id is kept in `stripe_subscription_id` (no schema change), percent/fixed codes are applied by hand
@@ -76,14 +79,14 @@ Customer
 - `GET /account` → `{id, email, plan_code, status, trial_ends_at, comp_until, billing_interval,
   usage: {docs, ask, invoices, bank_feeds, users, marketplaces, topup_docs_remaining}, limits: {...}, own_ai: bool}`.
   First call registers the account (status `trialing`, trial 90 days, plan `comprehensive` during the trial).
-- `POST /billing/checkout` `{plan_code, interval: "month"|"year", promo_code?}` → `{url}` (PayPal's approval page, or
+- `POST /billing/checkout` `{plan_code, interval: "month"|"year", promo_code?, provider?}` → `{url}` (PayPal's approval page, or
   Stripe Checkout)
 - `POST /billing/portal` → `{url}` (PayPal's automatic payments page, or the Stripe Customer Portal)
 - `POST /billing/change-plan` `{plan_code, interval}` → `{url}` (PayPal: the buyer approves the revision; Stripe: the
   portal)
 - `POST /billing/cancel` → `{ok, message, account}` (stops renewing; the plan runs to the end of the time paid for)
 - `POST /billing/redeem` `{code}` → `{ok, message, account}` (free-months codes apply without Stripe)
-- `POST /billing/topup` → `{url}` (100 documents: a PayPal order, or Stripe Checkout)
+- `POST /billing/topup` `{provider?}` → `{url}` (100 documents: a PayPal order, or Stripe Checkout)
 - `POST /billing/paypal/webhook` (verified with PayPal's verify-webhook-signature and `PAYPAL_WEBHOOK_ID`; idempotent by
   event id)
 - `POST /billing/stripe/webhook` (Stripe signature verified; idempotent by event id)

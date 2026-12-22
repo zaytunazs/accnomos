@@ -287,10 +287,17 @@ class StripeBilling:
         return [i for i in out.get("data", []) if isinstance(i, dict)]
 
 
+def live_refused(cfg: StripeSettings) -> bool:
+    return cfg.secret_key.startswith(("sk_live_", "rk_live_")) and os.getenv("PAYMENTS_LIVE", "").strip() != "1"
+
+
 def client() -> StripeBilling | None:
-    """The Stripe client, when Stripe is the payment provider (app/billing/payments.py) and has a key; else None, and
-    every Stripe path (checkout, portal, top-up, coupons, prices, the admin's Stripe summary) stays off."""
+    """The Stripe client, when Stripe is one of the payment providers (app/billing/payments.py) and has a key; else
+    None, and every Stripe path (checkout, portal, top-up, coupons, prices, the admin's Stripe summary) stays off. None
+    too for a live key without PAYMENTS_LIVE=1."""
     from app.billing import payments
 
     cfg = settings()
-    return StripeBilling(cfg) if cfg.configured and payments.provider() == "stripe" else None
+    if "stripe" not in payments.providers() or not cfg.configured or live_refused(cfg):
+        return None
+    return StripeBilling(cfg)

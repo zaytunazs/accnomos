@@ -25,10 +25,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field
 
 from app import identity
+from app.billing import payments, paypal_api, stripe_api
 from app.billing import plans as P
 from app.billing import registry as R
 from app.billing import service as S
-from app.billing import stripe_api
 from app.billing.registry import Registry, RegistryError, Row
 from app.billing.routes import CODE_RE, apply_free_months, code_problem, coupon_for
 from app.validation import StrictBody
@@ -109,7 +109,7 @@ async def _stripe_summary(acc: Row) -> dict[str, Any] | None:
         return None
     out: dict[str, Any] = {"customer": acc["stripe_customer_id"], "subscription": None, "invoices": []}
     try:
-        if acc.get("stripe_subscription_id"):
+        if payments.of_subscription(acc.get("stripe_subscription_id")) == "stripe":
             sub = await client.subscription(str(acc["stripe_subscription_id"]))
             out["subscription"] = {
                 k: sub.get(k) for k in ("id", "status", "cancel_at_period_end", "current_period_end", "trial_end")
@@ -203,9 +203,11 @@ async def user_action(account_id: str, body: ActionIn, admin: Admin) -> dict[str
                 raise HTTPException(409, message)
             out["message"] = message
         else:
-            client = _stripe()
             if not acc.get("stripe_subscription_id"):
                 raise HTTPException(409, "This account has no subscription to discount yet")
+            if _pays_with_paypal(acc):
+                raise HTTPException(409, "PayPal subscriptions can't take a code: change the price in PayPal instead")
+            client = _stripe()
             try:
                 coupon = await coupon_for(r, client, row)
                 await client.apply_coupon(str(acc["stripe_subscription_id"]), coupon)
@@ -215,24 +217,37 @@ async def user_action(account_id: str, body: ActionIn, admin: Admin) -> dict[str
                 raise HTTPException(409, "That code has already been used on this account, or has run out")
         detail = {"code": code, "kind": row["kind"]}
     elif body.action in ("cancel_at_period_end", "resume"):
-        client = _stripe()
         if not acc.get("stripe_subscription_id"):
             raise HTTPException(409, "This account has no subscription")
         cancel = body.action == "cancel_at_period_end"
-        try:
-            await client.set_cancel_at_period_end(str(acc["stripe_subscription_id"]), cancel)
-        except stripe_api.StripeError as exc:
-            raise HTTPException(502, f"Stripe refused: {exc.message}") from exc
-        acc = await r.update_account(account_id, {"cancel_at_period_end": cancel}) or acc
+        if _pays_with_paypal(acc):
+            if not cancel:
+                raise HTTPException(409, "PayPal has no pending cancellation to undo on this account")
+            paypal = _paypal()
+            try:
+                await paypal.cancel(str(acc["stripe_subscription_id"]), "Cancelled by Accnomos")
+            except paypal_api.PayPalError as exc:
+                raise HTTPException(502, f"PayPal refused: {exc.message}") from exc
+            acc = await r.update_account(account_id, S.paypal_cancelled_patch(acc, S.now())) or acc
+        else:
+            client = _stripe()
+            try:
+                await client.set_cancel_at_period_end(str(acc["stripe_subscription_id"]), cancel)
+            except stripe_api.StripeError as exc:
+                raise HTTPException(502, f"Stripe refused: {exc.message}") from exc
+            acc = await r.update_account(account_id, {"cancel_at_period_end": cancel}) or acc
     elif body.action == "send_portal_link":
-        client = _stripe()
-        if not acc.get("stripe_customer_id"):
-            raise HTTPException(409, "This account has no Stripe customer yet")
-        try:
-            session = await client.portal(str(acc["stripe_customer_id"]))
-        except stripe_api.StripeError as exc:
-            raise HTTPException(502, f"Stripe refused: {exc.message}") from exc
-        out["url"] = session.get("url")  # for the admin to send; we do not email it from here
+        if _pays_with_paypal(acc):
+            out["url"] = _paypal().cfg.autopay_url  # PayPal's own page: the same for every payer
+        else:
+            client = _stripe()
+            if not acc.get("stripe_customer_id"):
+                raise HTTPException(409, "This account has no Stripe customer yet")
+            try:
+                session = await client.portal(str(acc["stripe_customer_id"]))
+            except stripe_api.StripeError as exc:
+                raise HTTPException(502, f"Stripe refused: {exc.message}") from exc
+            out["url"] = session.get("url")  # for the admin to send; we do not email it from here
     elif body.action == "grant_topup":
         docs = body.docs or P.TOPUP_DOCS
         await r.add_topup(account_id, P.month_start(), docs)
@@ -241,6 +256,17 @@ async def user_action(account_id: str, body: ActionIn, admin: Admin) -> dict[str
     await r.add_audit(admin, account_id, body.action, detail)
     out["account"] = await r.get_account(account_id)
     return out
+
+
+def _pays_with_paypal(acc: Row) -> bool:
+    return payments.of_subscription(acc.get("stripe_subscription_id")) == "paypal"
+
+
+def _paypal() -> paypal_api.PayPalBilling:
+    client = paypal_api.client()
+    if client is None:
+        raise HTTPException(503, "PayPal is not configured on this server")
+    return client
 
 
 def _stripe() -> stripe_api.StripeBilling:
