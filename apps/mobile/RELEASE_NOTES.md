@@ -1,6 +1,6 @@
 # Release notes — Accnomos mobile
 
-## 0.3.24 (29): reminders when a payment is missed
+## 0.3.24 (30): reminders when a payment is missed
 
 Play "What's new" (about 390 characters):
 
@@ -10,7 +10,8 @@ Play "What's new" (about 390 characters):
 
 - Plan messages name accnomos.com in words. There is no button or link to the plan page, because Google Play's
   payments policy doesn't allow one without its external-links programme (`lib/services/store_policy.dart`).
-- Replaces 0.3.23 (28), which was never uploaded.
+- The welcome screen links only to Privacy; its links to the home page and How it works led on to pricing.
+- Replaces 0.3.23 (28) and 0.3.24 (29), which were never uploaded.
 
 ## 0.3.23 (28): filing to HMRC switched off until HMRC approves it
 

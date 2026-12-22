@@ -288,21 +288,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 22),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 4,
-                  children: [
-                    TextButton(
-                        onPressed: () => _open('https://accnomos.com'),
-                        child: const Text('accnomos.com')),
-                    TextButton(
-                        onPressed: () =>
-                            _open('https://accnomos.com/how-it-works'),
-                        child: const Text('How it works')),
-                    TextButton(
-                        onPressed: () => _open('https://accnomos.com/privacy'),
-                        child: const Text('Privacy')),
-                  ],
+                // No link to the home page or How it works: both lead to the
+                // pricing page, which Google Play doesn't allow (StorePolicy).
+                Center(
+                  child: TextButton(
+                      onPressed: () => _open('https://accnomos.com/privacy'),
+                      child: const Text('Privacy')),
                 ),
                 SizedBox(height: 16 + MediaQuery.paddingOf(context).bottom),
               ],
