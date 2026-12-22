@@ -5,7 +5,7 @@ export const metadata = { title: "Privacy policy — Accnomos" };
 /** Who takes payment for plans in this build (lib/payments.ts): named only when one does. */
 const PAYMENTS = PROVIDER_NAME[BUILD_PAYMENTS_PROVIDER];
 
-const UPDATED = "21 December 2026";
+const UPDATED = "22 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -22,7 +22,8 @@ export default function PrivacyPage() {
           have used it) but we do not store your receipts, invoices, ledger, bank lines or VAT figures on our servers. Unless you choose otherwise, the AI that
           reads your documents runs <strong>on our own server</strong>. Only if it cannot answer does the document go to
           our backup AI provider, <strong>Anthropic</strong> (in the United States), under its commercial terms, which
-          do not allow it to train models on your content. Since 11 November 2026 our server sends no documents to
+          do not allow it to train models on your content. If neither can answer, it goes to a second backup,{" "}
+          <strong>Google</strong>, whose paid AI service does not use it to improve Google&apos;s products. Since 11 November 2026 our server sends no documents to
           the hosted model&apos;s provider. You can instead run the AI on a machine you control or use your own API key
           (see <a className="font-semibold text-teal underline" href="#ai-documents">where your documents go</a>).
           {" "}We also still hold the{" "}
@@ -54,6 +55,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li><strong>Default (you have made no AI choice):</strong> the AI on <strong>our own server</strong> reads it. We do not keep the request.</li>
           <li><strong>Backup, only when our server cannot answer:</strong> if our own server is down, too busy or cannot give a usable reading, the same document or question is sent to <strong>Anthropic</strong> (Anthropic PBC, United States) through its API, under Anthropic&apos;s <a className="font-semibold text-teal underline" href="https://www.anthropic.com/legal/commercial-terms">Commercial Terms</a>, which say it may not train models on the content it receives, and its Data Processing Addendum. Anthropic deletes API inputs and outputs within 30 days unless it must keep them longer to enforce its usage policy or by law (<a className="font-semibold text-teal underline" href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">Anthropic&apos;s retention note</a>); we do not have a zero-retention arrangement with it.</li>
+          <li><strong>Second backup, only when neither our server nor Anthropic can answer:</strong> the same document or question is sent to <strong>Google</strong> through its paid AI service. Under Google&apos;s <a className="font-semibold text-teal underline" href="https://ai.google.dev/gemini-api/terms">terms for that service</a> it does not use what we send, or the answers, to improve its products, and it handles them under its data processing addendum. It logs them for a limited period to detect misuse and to meet legal duties, and may store them briefly in any country where Google or its agents have facilities. This is separate from signing in with Google.</li>
           <li><strong>The hosted model&apos;s provider:</strong> since 11 November 2026 our server sends no documents, questions or recordings to the hosted model&apos;s provider. Before that date our live server used the hosted model&apos;s API in a mode in which the provider may use the content to improve its models; the demo used only fictional sample data.</li>
           <li><strong>Local mode (your choice):</strong> the document goes to the model address you give, on hardware you control, and to nobody else. Spoken questions are transcribed on our own server.</li>
           <li><strong>Your own key (your choice):</strong> the document goes to the hosted model&apos;s API under your key, in standard mode, subject to that provider&apos;s terms for your key. It does not use the server owner&apos;s key.</li>
@@ -230,7 +232,7 @@ export default function PrivacyPage() {
                 { data: "Working data: Contacts, Jobs, Staff, Timesheets, Vehicles, Mileage, bank, Intake, Todos, Planner, Payroll runs, Invoicing profile", where: "Your OneDrive Accnomos folder, _System/", who: "You — names and details only; money is recomputed from the events" },
                 { data: "Microsoft sign-in (name, e-mail)", where: "This browser's sign-in cache", who: "You, shown as who is signed in" },
                 { data: "Google sign-in (name, e-mail, a one-hour access token)", where: "This browser's localStorage", who: "You, shown as who is signed in" },
-                { data: "Documents and questions sent to the AI (default: no AI choice made)", where: "Read by the AI on our own server; only if it cannot answer, sent over HTTPS to Anthropic's API (United States); not stored by us", who: "Nobody when our server answers; Anthropic as our processor when it is the backup (not used to train its models; deleted within 30 days unless its usage policy or the law needs longer)" },
+                { data: "Documents and questions sent to the AI (default: no AI choice made)", where: "Read by the AI on our own server; only if it cannot answer, sent over HTTPS to Anthropic's API (United States), and if that cannot answer either, to Google's; not stored by us", who: "Nobody when our server answers; Anthropic as our processor when it is the backup (not used to train its models; deleted within 30 days unless its usage policy or the law needs longer); Google as our processor when it is the second backup (not used to improve its products; logged for a limited period to detect misuse)" },
                 { data: "Your API key for the hosted model and AI address", where: "This device only", who: "Sent per request over HTTPS so the runtime can call the model for you; never logged or stored" },
                 { data: "Spoken questions", where: "Nowhere — converted then discarded", who: "Nobody keeps the audio" },
                 { data: "Questions typed into Ask about Accnomos (the website chat)", where: "Nowhere — answered by our own model from the team's notes, then discarded; not logged", who: "Nobody; it never sees anyone's books" },
@@ -269,6 +271,7 @@ export default function PrivacyPage() {
           <li>Google (sign-in, Google Drive, and Gmail, Calendar and Contacts) — only if you sign in with Google, under your Google account terms.</li>
           <li>Our own server — runs the AI that reads your documents and questions and transcribes spoken questions; nothing is kept.</li>
           <li>Anthropic (Anthropic PBC, United States) — our backup AI provider and a processor: it receives a document or question only when our own server cannot answer, under its Commercial Terms (no training on your content) and Data Processing Addendum. Not used in local mode or with your own key.</li>
+          <li>Google (paid AI service) — our second backup AI provider and a processor: it receives a document or question only when neither our own server nor Anthropic can answer, under its paid-service terms (not used to improve its products) and data processing addendum. Not used in local mode or with your own key.</li>
           <li>The hosted model&apos;s provider — only with your own API key, if you provide one, under that provider&apos;s terms for your key. Our server sends it nothing of yours.</li>
           <li>Our web host (IONOS, the server that terminates HTTPS for accnomos.com and api.accnomos.com) — carries your requests, including document content, over an encrypted tunnel to our own server; it is a processor for that transport only.</li>
           <li>TrueLayer — only if you connect a bank for bank feeds; it receives your bank sign-in choice and consent, and returns account and transaction data, which we write to your OneDrive.</li>
