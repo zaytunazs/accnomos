@@ -36,6 +36,9 @@ class HttpError extends Error {
 
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString();
 
+/** What the page has changed on the account since it loaded (kept in memory, so a reload starts again). */
+let changed: Partial<RtAccount> = {};
+
 function account(): RtAccount {
   const saved = readJson<{ account?: Partial<RtAccount> }>(KEY, {}).account ?? {};
   const optOut = window.localStorage.getItem("accnomos.test.billing.optout") === "1";
@@ -65,6 +68,7 @@ function account(): RtAccount {
     payments_providers: readProviders(saved.payments_provider),
     accountant: null,
     ...saved,
+    ...changed,
   };
 }
 
@@ -152,8 +156,7 @@ function offerFor(code: string) {
 }
 
 function saveAccount(over: Partial<RtAccount>): RtAccount {
-  const state = readJson<{ account?: Partial<RtAccount> }>(KEY, {});
-  window.localStorage.setItem(KEY, JSON.stringify({ ...state, account: { ...state.account, ...over } }));
+  changed = { ...changed, ...over };
   return account();
 }
 
