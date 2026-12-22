@@ -23,7 +23,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from app.ai import chain, providers
+from app.ai import chain, providers, second_look
 from app.ai.config import AiConfig, is_test_mode
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -195,6 +195,7 @@ def reset() -> None:
     _cache, _last_warm = None, None
     chain.BREAKER.reset()
     chain.RECENT.clear()
+    second_look.reset()
 
 
 # --------------------------------------------------------------------------- #
@@ -225,6 +226,7 @@ class AiStatus(BaseModel):
     recommended: str
     verifier_provider: str
     stt: list[dict[str, Any]]
+    second_look: dict[str, str | int]  # provider or "off", per_day, used_today (app/ai/second_look.py)
     calls: list[chain.CallRecord]
 
 
@@ -238,5 +240,6 @@ async def ai_status(_admin: str = Depends(require_ai_admin)) -> AiStatus:
         recommended=providers.RECOMMENDED,
         verifier_provider=verifier_provider(os.environ),
         stt=stt.describe(),
+        second_look=second_look.describe(),
         calls=chain.recent(),
     )

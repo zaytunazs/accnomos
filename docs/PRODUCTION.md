@@ -271,6 +271,14 @@ when it is down, slow or full. To change the order, change that one line and res
 `SPARK_MAX_SESSIONS` calls are running: the next call goes to a backup, and waits for our own server only when no
 backup answers. A call on the local-only route always waits.
 
+**Second look (owner's rule, 22 Dec 2026; off until `AI_SECOND_LOOK=anthropic` is set).** When our own server has read a
+document but the reading does not hold together, one backup reads the same document afresh. That is when: the totals, lines
+or VAT do not add up; the VAT rate, VAT number or date looks wrong; no supplier name was read; the model says it is unsure;
+our server's two readings differ; or its reply could not be used at all. A VAT number that is simply not printed, a foreign
+currency and a duplicate do not count. The document passes only when two readings agree, otherwise it still "needs a look".
+It covers receipts and invoices, not questions, voice, CIS or property documents. Documents then leave our server while it
+is working normally, so the privacy page must say so first.
+
 **11 Nov to 22 Dec 2026: `AI_PROVIDERS=spark,anthropic`.** Owner's decision: customer documents no
 longer go to the hosted model's API (the live server's Contributor-tier hosted model is one its provider may train on). Every AI
 call that names no backend of its own (no `X-AI-*` headers, or `X-AI-Mode: auto`) is read by the local open-weights model on our own
@@ -289,6 +297,7 @@ Code: `services/runtime/app/ai/providers.py` (the chain), `app/ai/chain.py` (fai
 | `AI_PROVIDERS` | ordered, comma-separated: `spark`, `anthropic`, `gemini`, `modal`, `meta`. Unset = no chain (the single `AI_MODE` default, as before) |
 | `SPARK_LLM_BASE`, `SPARK_LLM_MODEL` | our own server's chat-completions model server (a `.../v1` URL) and its model (default `qwen4-35b-a3b`). Unset = the server at `OLLAMA_BASE`, as before |
 | `SPARK_MAX_SESSIONS` | default `8`: calls at once before a backup takes the next one; `0` = no limit |
+| `AI_SECOND_LOOK`, `AI_SECOND_LOOK_PER_DAY` | the provider that takes the second look (`anthropic`; default empty = off) and the most documents a day for the whole server (default `100`; counted in memory, so a restart starts it again: also set a spend limit on the provider's account) |
 | `SPARK_PRIORITY`, `SPARK_MAX_TOKENS` | defaults `-10` (lower goes first; the server's own default is 0) and `8192` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE` | the second backup (default model `gemini-3.5-flash-lite`). No key = left out. Use a key from a project with billing: the provider's terms (23 March 2026) allow only paid services for apps offered in the UK, and on paid services it does not use the content to improve its products. Name the provider on the privacy page first |
 | `ANTHROPIC_API_KEY` | the Anthropic provider's key (server environment only; sent only as `x-api-key`). No key = Anthropic left out |

@@ -33,6 +33,10 @@ services:
       SPARK_MAX_SESSIONS: ${SPARK_MAX_SESSIONS:-8}
       SPARK_FIRST_TOKEN_S: ${SPARK_FIRST_TOKEN_S:-}
       SPARK_REQUEST_S: ${SPARK_REQUEST_S:-}
+      # anthropic = it reads a document again when our own server's reading does not hold together (app/ai/second_look.py),
+      # at most this many a day. Empty = off. The privacy page must say so before it is switched on.
+      AI_SECOND_LOOK: ${AI_SECOND_LOOK:-}
+      AI_SECOND_LOOK_PER_DAY: ${AI_SECOND_LOOK_PER_DAY:-100}
       # A key from a project with billing only: Google's terms allow no free-tier use for apps offered in the UK.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
