@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field
 
 from app import identity
-from app.billing import payments, paypal_api, stripe_api
+from app.billing import partners, payments, paypal_api, stripe_api
 from app.billing import plans as P
 from app.billing import registry as R
 from app.billing import service as S
@@ -207,6 +207,10 @@ async def user_action(account_id: str, body: ActionIn, admin: Admin) -> dict[str
                 raise HTTPException(409, "This account has no subscription to discount yet")
             if _pays_with_paypal(acc):
                 raise HTTPException(409, "PayPal subscriptions can't take a code: change the price in PayPal instead")
+            accountant = await partners.owner_of(r, row)
+            live = await r.live_referral(account_id) if accountant else None
+            if accountant and live and live["accountant_id"] != accountant["id"]:
+                raise HTTPException(409, "This account already has another accountant: remove that link first")
             client = _stripe()
             try:
                 coupon = await coupon_for(r, client, row)
@@ -215,6 +219,8 @@ async def user_action(account_id: str, body: ActionIn, admin: Admin) -> dict[str
                 raise HTTPException(502, f"Stripe refused: {exc.message}") from exc
             if await r.claim_code(code, account_id) is None:
                 raise HTTPException(409, "That code has already been used on this account, or has run out")
+            if accountant:
+                await partners.link(r, acc, accountant, code)
         detail = {"code": code, "kind": row["kind"]}
     elif body.action in ("cancel_at_period_end", "resume"):
         if not acc.get("stripe_subscription_id"):
@@ -294,6 +300,7 @@ class CodeIn(StrictBody):
     max_redemptions: int | None = Field(default=None, ge=1, le=1_000_000)
     expires_at: datetime | None = None
     duration_months: int | None = Field(default=None, ge=1, le=36)  # percent/fixed: repeat for N months
+    forever: bool = False  # percent/fixed: every payment, the only kind PayPal can take
     active: bool = True
 
 
@@ -306,12 +313,20 @@ async def create_code(body: CodeIn, admin: Admin) -> Row:
         raise HTTPException(400, "A percentage is at most 100")
     if body.kind == "free_months" and body.value > 36:
         raise HTTPException(400, "Free months are at most 36")
+    if body.forever and (body.kind == "free_months" or body.duration_months):
+        raise HTTPException(400, "Every payment, or a number of months: not both")
     row: Row = body.model_dump()
+    if not body.forever:
+        del row["forever"]  # the column's default; it is new in migration 0003
     row.update(code=code, created_by=admin, expires_at=_aware(body.expires_at), plan_codes=body.plan_codes or None)
     if body.kind != "free_months" and (client := stripe_api.client()) is not None:
         try:
             row["stripe_coupon_id"] = await client.create_coupon(
-                code=code, kind=body.kind, value=body.value, duration_months=body.duration_months
+                code=code,
+                kind=body.kind,
+                value=body.value,
+                duration_months=body.duration_months,
+                forever=body.forever,
             )
         except stripe_api.StripeError as exc:
             raise HTTPException(502, f"Stripe refused the coupon: {exc.message}") from exc

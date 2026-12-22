@@ -7,7 +7,7 @@ import type { AccountInfo } from "@azure/msal-browser";
 import { useAiLabel } from "./AiSidebarLabel";
 import { openReportProblem } from "@/lib/report-problem";
 import { useIsAdmin } from "@/lib/admin-access";
-import { ACCOUNTANT_EVENT, hasSharedClients } from "@/lib/accountant";
+import { ACCOUNTANT_EVENT, hasSharedClients, isPartner } from "@/lib/accountant";
 import { AI_INFO_HREF } from "@/lib/ai-config";
 import { msalConfigured } from "@/lib/msal";
 import {
@@ -289,11 +289,11 @@ function initials(account: AccountInfo): string {
 }
 
 /** The signed-in account's "Accountant portal" item: only for an account whose portal lists client books
- *  (lib/accountant.ts hasSharedClients). Normal users never see it. */
+ *  or who is an accountant partner (lib/accountant.ts). Normal users never see it. */
 function useIsAccountant(id: string): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    const read = () => setOn(hasSharedClients(id));
+    const read = () => setOn(hasSharedClients(id) || isPartner(id));
     queueMicrotask(read);
     window.addEventListener(ACCOUNTANT_EVENT, read);
     return () => window.removeEventListener(ACCOUNTANT_EVENT, read);

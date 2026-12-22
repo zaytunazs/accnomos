@@ -1,8 +1,9 @@
 # Supabase: the account registry
 
 The runtime keeps account metadata (plan, billing status, trial dates, monthly usage counts, promo codes, the admin
-audit log, product events and bug reports) in Supabase Postgres, schema `accnomos`. Never books, documents, receipts,
-amounts or tokens for other services. Contract: `docs/billing/PLANS_AND_CONTRACT.md`; what is stored where:
+audit log, referral accountants, product events and bug reports) in Supabase Postgres, schema `accnomos`. Never books,
+documents, receipts or tokens for other services. The only amounts are plan prices and, for a referral accountant's
+clients, what was paid for the plan and the commission on it. Contract: `docs/billing/PLANS_AND_CONTRACT.md`; what is stored where:
 `docs/billing/PRIVACY_NOTES.md`.
 
 Without `SUPABASE_URL` the runtime runs with billing off: every feature without limits, and `GET /account` answers
@@ -16,9 +17,10 @@ in the runtime host's environment.
 
 1. **Project in a UK or EU region.** Already created: `usqwmybqjvldqjtaxsqi`, London (eu-west-2). (For a new one:
    supabase.com › New project › Region London, with a strong database password kept in the password manager.)
-2. **Run the migration.** SQL Editor › New query › paste `migrations/0001_accounts.sql` › Run. (Or with the CLI:
-   `supabase link --project-ref <ref>` then `supabase db push`.) It is idempotent: running it again changes nothing.
-   It creates the tables with row-level security **on and no policies**, grants table and function rights to
+2. **Run the migrations, in order.** SQL Editor › New query › paste `migrations/0001_accounts.sql` › Run, then the same
+   with `0002_support.sql` and `0003_accountant_partners.sql`. (Or with the CLI:
+   `supabase link --project-ref <ref>` then `supabase db push`.) Each is idempotent: running it again changes nothing.
+   The first creates the tables with row-level security **on and no policies**, grants table and function rights to
    `service_role` only, revokes everything from `anon` and `authenticated`, seeds the three plans, and creates the
    private Storage bucket `bug-screenshots` (2 MB, PNG/JPEG/WebP).
 3. **Expose the schema to the API.** Project Settings › Data API › *Exposed schemas*: add `accnomos` (keep `public`).
@@ -56,7 +58,8 @@ in the runtime host's environment.
    subscriptions) and `STRIPE_WEBHOOK_SECRET` from Developers › Webhooks › Add endpoint
    `https://api.accnomos.com/billing/stripe/webhook` with the events `checkout.session.completed`,
    `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
-   `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.payment_failed`.
+   `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.payment_failed`, `invoice.paid`,
+   `charge.refunded` (the last two are for accountants' commission).
 2. **Stripe Tax.** Settings › Tax: add the UK VAT registration (the company's VAT number), set the origin address, and the default
    product tax code to *Software as a service (SaaS) – business use*. Prices are created **tax-exclusive** (ex VAT);
    Checkout adds 20% UK VAT and collects VAT numbers.
@@ -78,6 +81,7 @@ in the runtime host's environment.
 | `accounts` | one per sign-in (auth_kind + auth_subject): email, plan, status, trial/comp dates, Stripe ids, notes, analytics opt-out |
 | `usage` | per account per month (1st, UTC): docs, ask, invoices, top-up balance and expiry |
 | `promo_codes`, `redemptions` | percent / fixed / free-months codes and who redeemed them |
+| `accountants`, `referrals`, `commissions`, `commission_payouts` | referral accountants, their linked clients, commission per payment, and what was paid out |
 | `admin_audit` | every admin write: who, when, which account, what |
 | `events` | first-party product events (name, account, whitelisted non-financial props) |
 | `bug_reports` | "Report a problem" messages and screenshot paths |

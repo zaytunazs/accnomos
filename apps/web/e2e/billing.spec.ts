@@ -100,7 +100,8 @@ test.describe("signed in", () => {
     await page.goto("/settings");
     const panel = await settingsTab(page, "Plan & billing");
     await expect(panel.getByText(/Payment is taken by PayPal/)).toBeVisible();
-    await expect(panel.getByLabel("Promo code (optional)")).toHaveCount(0); // discount codes: contact us
+    await expect(panel.getByLabel("Promo code (optional)")).toBeVisible();
+    await expect(panel.getByText(/For any other discount code, contact us/)).toBeVisible();
     await expect(panel.getByText(/Stripe/)).toHaveCount(0);
     await panel.getByRole("radio", { name: /Starter/ }).click();
     await panel.getByRole("button", { name: "Subscribe with PayPal" }).click();
@@ -148,8 +149,8 @@ test.describe("signed in", () => {
 
     await page.goto("/settings#plan-billing");
     await how.getByRole("radio", { name: "PayPal" }).click();
-    await expect(panel.getByLabel("Promo code (optional)")).toHaveCount(0);
-    await expect(panel.getByText(/Pay by card to use it/)).toBeVisible();
+    await expect(panel.getByLabel("Promo code (optional)")).toBeVisible();
+    await expect(panel.getByText(/For any other discount code, pay by card/)).toBeVisible();
     await panel.getByRole("button", { name: "Subscribe with PayPal" }).click();
     await expect.poll(async () => (await sent("/billing/checkout"))[1]).toEqual({ plan_code: "comprehensive", interval: "month", provider: "paypal" });
 

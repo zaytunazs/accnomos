@@ -11,13 +11,20 @@ Decision log
   (`duplicate_subscription`), and any payment taken for it is refunded by hand. The provider is the source of truth for payment
   state; Supabase mirrors it from verified webhooks. With PayPal: the trial stays ours (the subscription's `start_time`
   is the trial or comp end), UK VAT 20% is added by PayPal (`taxes.percentage` on each plan, ex-VAT prices), the
-  subscription id is kept in `stripe_subscription_id` (no schema change), percent/fixed codes are applied by hand
-  (contact us), and a cancel keeps the plan until the period paid for ends. Details: `app/billing/paypal_api.py`.
+  subscription id is kept in `stripe_subscription_id` (no schema change), a percent/fixed code
+  works when it is for every payment (`forever`: PayPal is sent the lower price; other codes are card only), and a cancel keeps the plan until the period paid for ends. Details: `app/billing/paypal_api.py`.
 - **3-month free trial, no card.** Card asked before the trial ends (Stripe trial with
   `payment_method_collection=if_required`; reminder email 7 days before the end; if no card, the account drops to
   read-only "Trial ended", never deleted).
 - **Promo codes** created in the admin: percent off, fixed off, or free months (e.g. `YEARFREE` = 12 months free),
-  optional plan restriction, max redemptions, expiry date.
+  optional plan restriction, max redemptions, expiry date. A percent or fixed code comes off the first payment, or off
+  every payment (`forever`). PayPal takes only the second kind.
+- **Accountants (referral partners).** An admin adds an accountant, who gets a code and a link (`/join?code=…`) giving
+  their clients a percentage off every payment (25% unless changed). An admin can also give them free-month codes
+  (6 to 12 months on one chosen plan, with a maximum number of uses). A client accepts the accountant when they use a code. While
+  they are linked, each plan payment earns the accountant a commission (25% unless changed) of what was paid ex VAT.
+  Trials, free months and top-ups earn nothing; a refund takes its share back. Accnomos records what is owed and what
+  the admin says was paid; it sends no money. Being someone's referral accountant does not open their books.
 - Prices are **ex VAT** (UK VAT 20% added at checkout), shown with the inc-VAT figure for UK customers.
 - Annual billing: 2 months free (Starter £100, Comprehensive £200, Ultimate £500 a year ex VAT).
 
@@ -61,8 +68,10 @@ Comprehensive £55; QuickBooks Simple Start £16, Essentials £38, Plus £56; Sa
   stripe_price_month, stripe_price_year, limits jsonb, active, sort.
 - `usage`: account_id, month (date, 1st), docs, ask, invoices, topup_docs_remaining; PK (account_id, month).
 - `promo_codes`: code, kind (`percent`|`fixed`|`free_months`), value, plan_codes text[] null=any, max_redemptions,
-  redeemed_count, expires_at, active, created_by, stripe_coupon_id.
+  redeemed_count, expires_at, active, created_by, stripe_coupon_id, accountant_id null, forever.
 - `redemptions`: code, account_id, redeemed_at.
+- `accountants`, `referrals` (one live link per account), `commissions` (one line per payment, refund or correction),
+  `commission_payouts`: migration `0003_accountant_partners.sql`.
 - `admin_audit`: id, at, admin_email, account_id null, action, detail jsonb.
 - Row-level security on; only the runtime's service role reads/writes. Nothing is exposed to browsers directly.
 
@@ -86,6 +95,10 @@ Customer
   portal)
 - `POST /billing/cancel` → `{ok, message, account}` (stops renewing; the plan runs to the end of the time paid for)
 - `POST /billing/redeem` `{code}` → `{ok, message, account}` (free-months codes apply without Stripe)
+- `GET /billing/accountant-code/{code}` → who the code is from and what it gives, shown before the client accepts
+- `POST /billing/accountant/remove` → the client ends the link to their accountant
+- `GET /partner` → the signed-in accountant's codes, clients, commission and payouts (matched by verified sign-in name the
+  first time, then by the provider's stable id); `POST /partner/clients/{account_id}/end`
 - `POST /billing/topup` `{provider?}` → `{url}` (100 documents: a PayPal order, or Stripe Checkout)
 - `POST /billing/paypal/webhook` (verified with PayPal's verify-webhook-signature and `PAYPAL_WEBHOOK_ID`; idempotent by
   event id)
@@ -101,6 +114,9 @@ Admin (allow-list `ADMIN_EMAILS`, identity verified server-side; every write goe
 - `POST /admin/users/{id}/actions` `{action: "extend_trial"|"apply_code"|"cancel_at_period_end"|"resume"|
   "send_portal_link"|"grant_topup", ...}`
 - `GET /admin/codes`, `POST /admin/codes`, `PATCH /admin/codes/{code}`
+- `GET /admin/accountants`, `POST /admin/accountants`, `GET|PATCH /admin/accountants/{id}`, and under it
+  `POST …/codes` (new discount, or free months on a plan), `…/clients`, `…/clients/{account_id}/end`, `…/payouts`
+  (refused unless the amount is what is owed now), `…/adjustments`
 - `GET /admin/plans`, `PATCH /admin/plans/{code}` (limits, active; a price change creates a new Stripe price)
 - `GET /admin/audit?account_id=&page=`
 

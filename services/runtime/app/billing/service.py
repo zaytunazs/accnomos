@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from app.billing import payments
+from app.billing import partners, payments
 from app.billing import plans as P
 from app.billing.registry import Registry, Row
 
@@ -469,6 +469,7 @@ async def account_view(reg: Registry, acc: Row, own: bool, gauges: Mapping[str, 
         "subscribed": bool(acc.get("stripe_subscription_id")),
         "payments_provider": payments.for_account(acc),
         "payments_providers": list(payments.offered()),
+        "accountant": await partners.client_view(reg, acc),
     }
 
 

@@ -19,13 +19,14 @@ import itertools
 import os
 import re
 import uuid
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
 
+from app.billing.partner_store import MemoryPartners, PartnerStore, SupabasePartners
 from app.billing.plans import DEFAULT_PLANS, TOPUP_VALID_MONTHS
 
 Row = dict[str, Any]
@@ -47,6 +48,9 @@ _DT_FIELDS = frozenset(
         "at",
         "topup_expires_at",
         "received_at",
+        "started_at",
+        "ended_at",
+        "paid_at",
     }
 )
 FEATURE_EVENTS = (
@@ -138,8 +142,9 @@ def add_months(dt: datetime, months: int) -> datetime:
     return dt.replace(year=year, month=month, day=28)
 
 
-class Registry(ABC):
-    """What the billing, admin and analytics code needs from the account store."""
+class Registry(PartnerStore):
+    """What the billing, admin and analytics code needs from the account store (accountant partners:
+    partner_store.py)."""
 
     storage_configured: bool = False
 
@@ -359,7 +364,7 @@ def analytics_from(accounts: list[Row], events: list[Row], start: date, end: dat
 # --------------------------------------------------------------------------- #
 
 
-class MemoryRegistry(Registry):
+class MemoryRegistry(MemoryPartners, Registry):
     def __init__(self, *, storage: bool = False) -> None:
         self.accounts: dict[str, Row] = {}
         self.plans: dict[str, Row] = {p["code"]: copy.deepcopy(p) for p in DEFAULT_PLANS}
@@ -372,6 +377,7 @@ class MemoryRegistry(Registry):
         self.bug_reports: dict[str, Row] = {}
         self.screenshots: dict[str, bytes] = {}
         self.storage_configured = storage
+        self._init_partners()
         self._ids = itertools.count(1)
 
     def clear_activity(self) -> None:
@@ -536,6 +542,8 @@ class MemoryRegistry(Registry):
             "created_at": _now(),
             "stripe_coupon_id": None,
             "duration_months": None,
+            "accountant_id": None,
+            "forever": False,
         }
         self.codes[row["code"]] = {**base, **copy.deepcopy(row)}
         return copy.deepcopy(self.codes[row["code"]])
@@ -643,7 +651,7 @@ class MemoryRegistry(Registry):
 _SEARCH_SAFE = re.compile(r"[^A-Za-z0-9@._+ -]")
 
 
-class SupabaseRegistry(Registry):
+class SupabaseRegistry(SupabasePartners, Registry):
     def __init__(self, url: str, key: str) -> None:
         self.url = url.rstrip("/")
         self.key = key

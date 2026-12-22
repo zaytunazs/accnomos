@@ -28,6 +28,8 @@ No SDK: each call is the documented JSON request, so the tests can check it fiel
     `POST /v1/billing/subscriptions/{id}/cancel` {`reason`* 1-128}: 204, immediate.
     `POST /v1/billing/subscriptions/{id}/revise` {`plan_id`, `application_context` {`return_url`*, `cancel_url`*}}:
     "switch the plan ... This type of update requires the buyer's consent", so the answer's `links[rel=approve]`.
+    Both also take `plan` {`billing_cycles` [{`sequence`, `total_cycles`, `pricing_scheme`}]}: the subscription's own
+    price in place of the plan's. "Any existing overrides will not be carried forward during subscription revise".
   * Orders v2 for the one-off top-up (https://developer.paypal.com/api/orders/v2/schema.json): `POST
     /v2/checkout/orders` {`intent` CAPTURE, `purchase_units[]` {`custom_id`, `description`, `amount` {`currency_code`,
     `value`, `breakdown` {`item_total`, `tax_total`}}, `items[]` {`name`, `quantity`, `unit_amount`, `tax`,
@@ -41,7 +43,8 @@ No SDK: each call is the documented JSON request, so the tests can check it fiel
     answers `verification_status` SUCCESS | FAILURE. The event goes back byte for byte as received (spliced into the
     body, not parsed and re-serialised), so nothing PayPal signed is changed on the way back.
     Event names (https://developer.paypal.com/api/rest/webhooks/event-names/): BILLING.SUBSCRIPTION.ACTIVATED |
-    UPDATED | CANCELLED | EXPIRED | SUSPENDED | PAYMENT.FAILED, PAYMENT.SALE.COMPLETED, CHECKOUT.ORDER.APPROVED.
+    UPDATED | CANCELLED | EXPIRED | SUSPENDED | PAYMENT.FAILED, PAYMENT.SALE.COMPLETED | REFUNDED | REVERSED,
+    CHECKOUT.ORDER.APPROVED.
 
 Decisions (docs/billing/PLANS_AND_CONTRACT.md):
   * **The trial is ours** (the registry's 90 days, no card), as with Stripe. The PayPal plans have one REGULAR cycle
@@ -50,6 +53,9 @@ Decisions (docs/billing/PLANS_AND_CONTRACT.md):
   * **VAT:** prices are ex VAT; each plan carries `taxes` {`percentage`: `PAYPAL_VAT_PERCENT` (20), `inclusive`:
     false}, so PayPal adds 20% UK VAT on top (Starter £10 + £2). One flat rate: PayPal has no Stripe Tax equivalent,
     so no reverse charge for non-UK business customers. The top-up order carries the 60p VAT as item tax.
+  * **Discount codes** set the subscription's own price, so they must be for every payment (`forever`): PayPal's
+    cycles have to match the plan's, which leaves no room for "the first N months". `custom_id` is then
+    `<account id>|<CODE>`, and the code is counted when the subscription is activated.
   * **Plan ids** come from env, `PAYPAL_PLAN_<STARTER|COMPREHENSIVE|ULTIMATE>_<MONTH|YEAR>` (made once by
     `tools/plan_payments_setup.py`), so no Supabase column is added.
   * **Ids are kept in the existing columns:** the PayPal subscription id (`I-…`) in `accounts.stripe_subscription_id`
@@ -58,7 +64,8 @@ Decisions (docs/billing/PLANS_AND_CONTRACT.md):
     migration; webhook ids are de-duplicated in the same `stripe_events` table (PayPal's `WH-…` ids cannot clash).
 
 UNVERIFIED (fakes only, nothing has reached PayPal from this module): every answer's exact shape beyond the schema,
-that the sandbox accepts a `start_time` 90 days out, that `/revise` to a plan with a different interval is allowed,
+that the sandbox accepts a `start_time` 90 days out or a `plan` override (and applies the plan's VAT to it), that
+`/revise` to a plan with a different interval is allowed,
 and the PAYMENT.SALE.COMPLETED resource's `billing_agreement_id` (the subscription id; PayPal's sample payloads show
 it, the schema files do not cover webhook resources). See docs/HONESTY.md.
 
@@ -85,7 +92,7 @@ SANDBOX = "https://api-m.sandbox.paypal.com"
 LIVE = "https://api-m.paypal.com"
 BRAND = "Accnomos"
 INTERVAL_UNIT = {"month": "MONTH", "year": "YEAR"}
-WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles, and two more
+WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles
     "BILLING.SUBSCRIPTION.ACTIVATED",
     "BILLING.SUBSCRIPTION.UPDATED",
     "BILLING.SUBSCRIPTION.CANCELLED",
@@ -94,7 +101,7 @@ WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles, and two more
     "BILLING.SUBSCRIPTION.PAYMENT.FAILED",
     "PAYMENT.SALE.COMPLETED",
     "CHECKOUT.ORDER.APPROVED",
-    # registered now for the accountants' commission, ignored until something handles them
+    # the accountants' commission
     "PAYMENT.SALE.REFUNDED",
     "PAYMENT.SALE.REVERSED",
 )
@@ -182,6 +189,20 @@ def vat_pence(pence: int, percent: str) -> int:
     """VAT on an ex-VAT amount, rounded half up to the penny."""
 
     return int((Decimal(pence) * Decimal(percent) / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _price_override(pence: int | None) -> dict[str, Any]:
+    """This subscription's own price for every payment, in place of its plan's (our plans have one REGULAR cycle)."""
+    if pence is None:
+        return {}
+    price = {"fixed_price": {"currency_code": "GBP", "value": value(pence)}}
+    return {"plan": {"billing_cycles": [{"sequence": 1, "total_cycles": 0, "pricing_scheme": price}]}}
+
+
+def split_custom(custom: Any) -> tuple[str, str | None]:
+    """(account id, promo code) from a subscription's `custom_id`."""
+    account_id, _, code = str(custom or "").partition("|")
+    return account_id, code or None
 
 
 def rfc3339(ts: int | datetime) -> str:
@@ -361,13 +382,22 @@ class PayPalBilling:
         }
 
     async def create_subscription(
-        self, *, plan_id: str, account_id: str, email: str | None, start: int | None
+        self,
+        *,
+        plan_id: str,
+        account_id: str,
+        email: str | None,
+        start: int | None,
+        code: str | None = None,
+        price_pence: int | None = None,
     ) -> dict[str, Any]:
         """A subscription waiting for the buyer's approval. `start` (unix time) defers the first payment to the end
-        of our trial or comp. Returns PayPal's answer; the browser goes to `link(out, "approve")`."""
+        of our trial or comp; `code` and the discounted `price_pence` (ex VAT) for a promo code. Returns PayPal's
+        answer; the browser goes to `link(out, "approve")`."""
         body: dict[str, Any] = {
             "plan_id": plan_id,
-            "custom_id": account_id,
+            "custom_id": f"{account_id}|{code}" if code else account_id,
+            **_price_override(price_pence),
             "application_context": self._context("checkout=success", "checkout=cancelled"),
         }
         if start is not None:
@@ -382,12 +412,17 @@ class PayPalBilling:
     async def cancel(self, sub_id: str, reason: str = "Cancelled by the customer in Accnomos") -> None:
         await self._call("POST", f"/v1/billing/subscriptions/{sub_id}/cancel", {"reason": reason[:128]})
 
-    async def revise(self, sub_id: str, plan_id: str) -> dict[str, Any]:
-        """Switch the subscription to another plan; PayPal asks the buyer to approve (`link(out, "approve")`)."""
+    async def revise(self, sub_id: str, plan_id: str, price_pence: int | None = None) -> dict[str, Any]:
+        """Switch the subscription to another plan; PayPal asks the buyer to approve (`link(out, "approve")`). An
+        earlier discount is dropped unless its `price_pence` for the new plan is given."""
         return await self._call(
             "POST",
             f"/v1/billing/subscriptions/{sub_id}/revise",
-            {"plan_id": plan_id, "application_context": self._context("change=success", "change=cancelled")},
+            {
+                "plan_id": plan_id,
+                **_price_override(price_pence),
+                "application_context": self._context("change=success", "change=cancelled"),
+            },
         )
 
     # ---- the one-off top-up (Orders v2) --------------------------------------------------------------------------

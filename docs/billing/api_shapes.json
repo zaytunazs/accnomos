@@ -14,6 +14,7 @@
     "upgrade_url": "string"
   },
   "GET /account": {
+    "accountant": "null",
     "analytics_opt_out": "boolean",
     "billing_interval": "null",
     "cancel_at_period_end": "boolean",
@@ -63,6 +64,152 @@
   "GET /account (billing off)": {
     "configured": "boolean",
     "detail": "string"
+  },
+  "GET /account (with an accountant)": {
+    "accountant": {
+      "discount_percent": "number",
+      "firm": "string",
+      "name": "string",
+      "since": "string"
+    },
+    "analytics_opt_out": "boolean",
+    "billing_interval": "string",
+    "cancel_at_period_end": "boolean",
+    "comp_until": "string",
+    "configured": "boolean",
+    "current_period_end": "null",
+    "display_name": "null",
+    "email": "string",
+    "has_payment_account": "boolean",
+    "id": "string",
+    "limits": {
+      "ask": "number",
+      "autopilot_rules": "null",
+      "bank_feeds": "number",
+      "docs": "number",
+      "invoices": "null",
+      "marketplaces": "number",
+      "multi_currency": "boolean",
+      "payroll_employees": "number",
+      "projects": "boolean",
+      "support": "string",
+      "users": "number"
+    },
+    "own_ai": "boolean",
+    "payments_provider": "string",
+    "payments_providers": [
+      "string"
+    ],
+    "plan_code": "string",
+    "read_only": "boolean",
+    "status": "string",
+    "subscribed": "boolean",
+    "trial_ends_at": "string",
+    "upgrade_url": "string",
+    "usage": {
+      "ask": "number",
+      "autopilot_rules": "number",
+      "bank_feeds": "number",
+      "docs": "number",
+      "invoices": "number",
+      "marketplaces": "number",
+      "topup_docs_remaining": "number",
+      "topup_expires_at": "null",
+      "users": "number"
+    }
+  },
+  "GET /admin/accountants": [
+    {
+      "active": "boolean",
+      "auth_kind": "null",
+      "auth_subject": "null",
+      "code": "string",
+      "commission_percent": "number",
+      "created_at": "string",
+      "created_by": "string",
+      "email": "string",
+      "firm": "string",
+      "free": "number",
+      "id": "string",
+      "linked": "number",
+      "name": "string",
+      "notes": "string",
+      "owed_pence": "number",
+      "paid_pence": "number",
+      "paying": "number",
+      "trialing": "number"
+    }
+  ],
+  "GET /admin/accountants/{id}": {
+    "accountant": {
+      "active": "boolean",
+      "auth_kind": "null",
+      "auth_subject": "null",
+      "code": "string",
+      "commission_percent": "number",
+      "created_at": "string",
+      "created_by": "string",
+      "email": "string",
+      "firm": "string",
+      "free": "number",
+      "id": "string",
+      "linked": "number",
+      "name": "string",
+      "notes": "string",
+      "owed_pence": "number",
+      "paid_pence": "number",
+      "paying": "number",
+      "trialing": "number"
+    },
+    "clients": [
+      {
+        "account_id": "string",
+        "billing_interval": "string",
+        "display_name": "null",
+        "email": "string",
+        "ended_at": "null",
+        "free_until": "string",
+        "plan_code": "string",
+        "since": "string",
+        "status": "string"
+      }
+    ],
+    "codes": [
+      {
+        "active": "boolean",
+        "code": "string",
+        "expires_at": "null",
+        "kind": "string",
+        "max_redemptions": "null|number",
+        "plan_codes": [
+          "string"
+        ],
+        "redeemed_count": "number",
+        "value": "number"
+      }
+    ],
+    "commissions": [
+      {
+        "amount_pence": "number",
+        "at": "string",
+        "client": "null|string",
+        "id": "string",
+        "kind": "string",
+        "net_pence": "number",
+        "note": "null|string",
+        "paid_out": "boolean",
+        "percent": "number",
+        "plan_code": "null|string"
+      }
+    ],
+    "payouts": [
+      {
+        "amount_pence": "number",
+        "id": "string",
+        "paid_at": "string",
+        "reference": "string"
+      }
+    ]
   },
   "GET /admin/analytics": {
     "churn": {
@@ -158,12 +305,14 @@
   },
   "GET /admin/codes": [
     {
+      "accountant_id": "null",
       "active": "boolean",
       "code": "string",
       "created_at": "string",
       "created_by": "string",
       "duration_months": "null|number",
       "expires_at": "null|string",
+      "forever": "boolean",
       "kind": "string",
       "max_redemptions": "null|number",
       "plan_codes": [
@@ -347,6 +496,87 @@
       }
     ]
   },
+  "GET /billing/accountant-code/{code}": {
+    "code": "string",
+    "firm": "string",
+    "kind": "string",
+    "name": "string",
+    "plan_codes": "null",
+    "valid": "boolean",
+    "value": "number"
+  },
+  "GET /billing/accountant-code/{code} (unknown)": {
+    "valid": "boolean"
+  },
+  "GET /partner": {
+    "partner": {
+      "clients": [
+        {
+          "account_id": "string",
+          "billing_interval": "string",
+          "display_name": "null",
+          "email": "string",
+          "ended_at": "null",
+          "free_until": "string",
+          "plan_code": "string",
+          "since": "string",
+          "status": "string"
+        }
+      ],
+      "code": "string",
+      "codes": [
+        {
+          "active": "boolean",
+          "code": "string",
+          "expires_at": "null",
+          "kind": "string",
+          "max_redemptions": "null|number",
+          "plan_codes": [
+            "string"
+          ],
+          "redeemed_count": "number",
+          "value": "number"
+        }
+      ],
+      "commission_percent": "number",
+      "commissions": [
+        {
+          "amount_pence": "number",
+          "at": "string",
+          "client": "null|string",
+          "id": "string",
+          "kind": "string",
+          "net_pence": "number",
+          "note": "null|string",
+          "paid_out": "boolean",
+          "percent": "number",
+          "plan_code": "null|string"
+        }
+      ],
+      "email": "string",
+      "firm": "string",
+      "free": "number",
+      "linked": "number",
+      "name": "string",
+      "owed_pence": "number",
+      "paid_pence": "number",
+      "paying": "number",
+      "payouts": [
+        {
+          "amount_pence": "number",
+          "id": "string",
+          "paid_at": "string",
+          "reference": "string"
+        }
+      ],
+      "trialing": "number"
+    },
+    "signed_in_as": "string"
+  },
+  "GET /partner (not a partner)": {
+    "partner": "null",
+    "signed_in_as": "string"
+  },
   "GET /plans": [
     {
       "code": "string",
@@ -369,6 +599,7 @@
     }
   ],
   "PATCH /account": {
+    "accountant": "null",
     "analytics_opt_out": "boolean",
     "billing_interval": "null",
     "cancel_at_period_end": "boolean",
@@ -415,6 +646,26 @@
       "users": "number"
     }
   },
+  "PATCH /admin/accountants/{id}": {
+    "active": "boolean",
+    "auth_kind": "null",
+    "auth_subject": "null",
+    "code": "string",
+    "commission_percent": "number",
+    "created_at": "string",
+    "created_by": "string",
+    "email": "string",
+    "firm": "string",
+    "free": "number",
+    "id": "string",
+    "linked": "number",
+    "name": "string",
+    "notes": "string",
+    "owed_pence": "number",
+    "paid_pence": "number",
+    "paying": "number",
+    "trialing": "number"
+  },
   "PATCH /admin/bug-reports/{id}": {
     "account_id": "string",
     "admin_notes": "string",
@@ -431,12 +682,14 @@
     "version": "string"
   },
   "PATCH /admin/codes/{code}": {
+    "accountant_id": "null",
     "active": "boolean",
     "code": "string",
     "created_at": "string",
     "created_by": "string",
     "duration_months": "number",
     "expires_at": "string",
+    "forever": "boolean",
     "kind": "string",
     "max_redemptions": "number",
     "plan_codes": [
@@ -490,13 +743,76 @@
     "stripe_subscription_id": "string",
     "trial_ends_at": "string"
   },
+  "POST /admin/accountants": {
+    "active": "boolean",
+    "auth_kind": "null",
+    "auth_subject": "null",
+    "code": "string",
+    "commission_percent": "number",
+    "created_at": "string",
+    "created_by": "string",
+    "email": "string",
+    "firm": "string",
+    "free": "number",
+    "id": "string",
+    "linked": "number",
+    "name": "string",
+    "notes": "null",
+    "owed_pence": "number",
+    "paid_pence": "number",
+    "paying": "number",
+    "trialing": "number"
+  },
+  "POST /admin/accountants/{id}/adjustments": {
+    "active": "boolean",
+    "auth_kind": "null",
+    "auth_subject": "null",
+    "code": "string",
+    "commission_percent": "number",
+    "created_at": "string",
+    "created_by": "string",
+    "email": "string",
+    "firm": "string",
+    "free": "number",
+    "id": "string",
+    "linked": "number",
+    "name": "string",
+    "notes": "string",
+    "owed_pence": "number",
+    "paid_pence": "number",
+    "paying": "number",
+    "trialing": "number"
+  },
+  "POST /admin/accountants/{id}/clients": {
+    "ok": "boolean"
+  },
+  "POST /admin/accountants/{id}/codes": {
+    "active": "boolean",
+    "code": "string",
+    "expires_at": "null",
+    "kind": "string",
+    "max_redemptions": "number",
+    "plan_codes": [
+      "string"
+    ],
+    "redeemed_count": "number",
+    "value": "number"
+  },
+  "POST /admin/accountants/{id}/payouts": {
+    "amount_pence": "number",
+    "id": "string",
+    "paid_at": "string",
+    "reference": "string"
+  },
   "POST /admin/codes": {
+    "accountant_id": "null",
     "active": "boolean",
     "code": "string",
     "created_at": "string",
     "created_by": "string",
     "duration_months": "number",
     "expires_at": "string",
+    "forever": "boolean",
     "kind": "string",
     "max_redemptions": "number",
     "plan_codes": [
@@ -580,8 +896,57 @@
     "ok": "boolean",
     "url": "string"
   },
+  "POST /billing/accountant/remove": {
+    "accountant": "null",
+    "analytics_opt_out": "boolean",
+    "billing_interval": "string",
+    "cancel_at_period_end": "boolean",
+    "comp_until": "string",
+    "configured": "boolean",
+    "current_period_end": "null",
+    "display_name": "null",
+    "email": "string",
+    "has_payment_account": "boolean",
+    "id": "string",
+    "limits": {
+      "ask": "number",
+      "autopilot_rules": "null",
+      "bank_feeds": "number",
+      "docs": "number",
+      "invoices": "null",
+      "marketplaces": "number",
+      "multi_currency": "boolean",
+      "payroll_employees": "number",
+      "projects": "boolean",
+      "support": "string",
+      "users": "number"
+    },
+    "own_ai": "boolean",
+    "payments_provider": "string",
+    "payments_providers": [
+      "string"
+    ],
+    "plan_code": "string",
+    "read_only": "boolean",
+    "status": "string",
+    "subscribed": "boolean",
+    "trial_ends_at": "string",
+    "upgrade_url": "string",
+    "usage": {
+      "ask": "number",
+      "autopilot_rules": "null",
+      "bank_feeds": "null",
+      "docs": "number",
+      "invoices": "number",
+      "marketplaces": "null",
+      "topup_docs_remaining": "number",
+      "topup_expires_at": "null",
+      "users": "null"
+    }
+  },
   "POST /billing/cancel": {
     "account": {
+      "accountant": "null",
       "analytics_opt_out": "boolean",
       "billing_interval": "string",
       "cancel_at_period_end": "boolean",
@@ -642,6 +1007,7 @@
   },
   "POST /billing/redeem": {
     "account": {
+      "accountant": "null",
       "analytics_opt_out": "boolean",
       "billing_interval": "null",
       "cancel_at_period_end": "boolean",

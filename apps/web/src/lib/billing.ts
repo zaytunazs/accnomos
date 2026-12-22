@@ -95,6 +95,16 @@ export interface RtAccount {
   payments_provider: PaymentsProvider;
   /** Everyone the customer can choose to pay through, in the order to show them. */
   payments_providers: PaidProvider[];
+  /** The accountant whose code this account used, while the link lasts (lib/partners.ts). */
+  accountant: RtMyAccountant | null;
+}
+
+export interface RtMyAccountant {
+  name: string;
+  firm: string | null;
+  since: string;
+  /** Off every payment of a plan chosen now; null when their code no longer works. */
+  discount_percent: number | null;
 }
 
 /** GET /account when the runtime has no billing set up: every feature is available without limits. */

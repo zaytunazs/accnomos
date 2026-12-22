@@ -63,6 +63,7 @@ function account(): RtAccount {
     subscribed: false,
     payments_provider: "none",
     payments_providers: readProviders(saved.payments_provider),
+    accountant: null,
     ...saved,
   };
 }
@@ -96,8 +97,8 @@ const audit: Record<string, unknown>[] = [
   { id: auditId++, at: iso(-2), admin_email: "admin@accnomos.example", account_id: "u-2", action: "grant_topup", detail: { docs: 100 } },
 ];
 const codes: Record<string, unknown>[] = [
-  { code: "YEARFREE", kind: "free_months", value: 12, plan_codes: null, max_redemptions: 50, redeemed_count: 3, expires_at: null, active: true, created_by: "admin@accnomos.example", created_at: iso(-30), stripe_coupon_id: null, duration_months: null },
-  { code: "WELCOME20", kind: "percent", value: 20, plan_codes: ["starter"], max_redemptions: null, redeemed_count: 8, expires_at: iso(60), active: true, created_by: "admin@accnomos.example", created_at: iso(-30), stripe_coupon_id: "co_x", duration_months: 3 },
+  { code: "YEARFREE", kind: "free_months", value: 12, plan_codes: null, max_redemptions: 50, redeemed_count: 3, expires_at: null, active: true, created_by: "admin@accnomos.example", created_at: iso(-30), stripe_coupon_id: null, duration_months: null, forever: false, accountant_id: null },
+  { code: "WELCOME20", kind: "percent", value: 20, plan_codes: ["starter"], max_redemptions: null, redeemed_count: 8, expires_at: iso(60), active: true, created_by: "admin@accnomos.example", created_at: iso(-30), stripe_coupon_id: "co_x", duration_months: 3, forever: false, accountant_id: null },
 ];
 const plans: Record<string, unknown>[] = DEFAULT_PLANS.map((p, i) => ({ ...p, active: true, sort: i + 1, stripe_price_month: null, stripe_price_year: null }));
 const bugs: Record<string, unknown>[] = [
@@ -106,6 +107,107 @@ const bugs: Record<string, unknown>[] = [
 ];
 /** A 1×1 PNG, standing in for the signed storage link. */
 const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8AAAgMBgO3a2wAAAABJRU5ErkJggg==";
+
+// ---- accountant partners (lib/partners.ts) ---------------------------------------------------------------------------
+
+type P = Record<string, unknown> & { id: string; code: string; name: string; codes: Record<string, unknown>[]; clients: Record<string, unknown>[]; commissions: Record<string, unknown>[]; payouts: Record<string, unknown>[]; paid_pence: number };
+const partnerCode = (over: Record<string, unknown>): Record<string, unknown> => ({ plan_codes: null, max_redemptions: null, redeemed_count: 0, expires_at: null, active: true, ...over });
+const line = (id: string, ago: number, client: string | null, net: number, over: Record<string, unknown> = {}) => ({ id, at: iso(-ago), client, kind: "payment", net_pence: net, percent: 25, amount_pence: Math.round(net / 4), plan_code: "starter", note: null, paid_out: false, ...over });
+const partnersList: P[] = [
+  {
+    id: "p-1", name: "Pat Smith", firm: "Smith Books", email: "pat@smithbooks.example", commission_percent: 25, code: "SMITH25", active: true, auth_kind: "microsoft", auth_subject: "oid-1",
+    notes: null, created_by: "admin@accnomos.example", created_at: iso(-90), paid_pence: 1125,
+    codes: [
+      partnerCode({ code: "SMITH25", kind: "percent", value: 25, redeemed_count: 2 }),
+      partnerCode({ code: "SMITH-FREE12-W3XHN7P", kind: "free_months", value: 12, plan_codes: ["ultimate"], max_redemptions: 5, redeemed_count: 1 }),
+    ],
+    clients: [
+      { account_id: "u-2", email: "raj@northgatetimber.example", display_name: "Raj Patel", plan_code: "ultimate", status: "active", billing_interval: "year", free_until: null, since: iso(-80), ended_at: null },
+      { account_id: "u-3", email: "lee@harthillbakery.example", display_name: "Lee Harthill", plan_code: "starter", status: "active", billing_interval: "month", free_until: null, since: iso(-50), ended_at: null },
+      { account_id: "u-1", email: "amy@bramblejoinery.example", display_name: "Amy Bramble", plan_code: "comprehensive", status: "trialing", billing_interval: null, free_until: null, since: iso(-20), ended_at: null },
+      { account_id: "u-9", email: "kim@kimcakes.example", display_name: "Kim Doyle", plan_code: "ultimate", status: "comped", billing_interval: null, free_until: iso(300), since: iso(-12), ended_at: null },
+    ],
+    commissions: [
+      line("c-3", 2, "lee@harthillbakery.example", 750),
+      line("c-2", 6, "raj@northgatetimber.example", 37500, { plan_code: "ultimate" }),
+      line("c-1", 33, "lee@harthillbakery.example", 4500, { paid_out: true }),
+    ],
+    payouts: [{ id: "o-1", paid_at: iso(-25), amount_pence: 1125, reference: "BACS 1201" }],
+  },
+];
+const partnerRow = (p: P, detail: boolean) => {
+  const { codes: _1, clients, commissions, payouts: _2, ...rest } = p;
+  void _1; void _2;
+  const live = clients.filter((c) => !c.ended_at);
+  const count = (...s: string[]) => live.filter((c) => s.includes(String(c.status))).length;
+  const owed = commissions.filter((c) => !c.paid_out).reduce((t, c) => t + Number(c.amount_pence), 0);
+  const row = { ...rest, linked: live.length, paying: count("active", "past_due"), trialing: count("trialing"), free: count("comped"), owed_pence: owed };
+  return detail ? { accountant: row, codes: p.codes, clients, commissions, payouts: p.payouts } : row;
+};
+
+function offerFor(code: string) {
+  const p = partnersList.find((x) => x.codes.some((c) => c.code === code && c.active));
+  const c = p?.codes.find((x) => x.code === code);
+  return p && c ? { valid: true, code, name: p.name, firm: p.firm, kind: c.kind, value: c.value, plan_codes: c.plan_codes } : { valid: false };
+}
+
+function saveAccount(over: Partial<RtAccount>): RtAccount {
+  const state = readJson<{ account?: Partial<RtAccount> }>(KEY, {});
+  window.localStorage.setItem(KEY, JSON.stringify({ ...state, account: { ...state.account, ...over } }));
+  return account();
+}
+
+function accountantsApi(path: string, method: string, body: unknown): unknown {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const [id, what, client, end] = path.split("/").slice(3).map(decodeURIComponent);
+  if (!id) {
+    if (method !== "POST") return partnersList.map((p) => partnerRow(p, false));
+    const code = String(b.code ?? `${String(b.firm ?? b.name).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12)}-7KQ4M`);
+    if (partnersList.some((p) => p.email === b.email)) throw new HttpError(409, "That email is already an accountant's");
+    const made: P = {
+      id: `p-${partnersList.length + 1}`, name: String(b.name), firm: b.firm ?? null, email: b.email, commission_percent: b.commission_percent, code, active: true, auth_kind: null,
+      auth_subject: null, notes: null, created_by: "admin@accnomos.example", created_at: iso(0), paid_pence: 0, clients: [], commissions: [], payouts: [],
+      codes: [partnerCode({ code, kind: "percent", value: b.discount_percent })],
+    };
+    partnersList.push(made);
+    logAudit(null, "create_accountant", body);
+    return partnerRow(made, false);
+  }
+  const p = partnersList.find((x) => x.id === id);
+  if (!p) throw new HttpError(404, "No such accountant");
+  if (!what && method === "GET") return partnerRow(p, true);
+  if (!what) {
+    patch(p, b);
+    return partnerRow(p, false);
+  }
+  if (what === "codes") {
+    const free = b.kind === "free_months";
+    const c = partnerCode({ code: `SMITH-${free ? `FREE${b.value}-` : ""}NEW${p.codes.length}`, kind: b.kind, value: b.value, plan_codes: b.plan_code ? [b.plan_code] : null, max_redemptions: b.max_redemptions ?? null, expires_at: b.expires_at ?? null });
+    if (!free) {
+      for (const x of p.codes) if (x.kind === "percent") x.active = false;
+      p.code = String(c.code);
+    }
+    p.codes.unshift(c);
+    return c;
+  }
+  if (what === "clients" && end) {
+    const c = p.clients.find((x) => x.account_id === client);
+    if (c) patch(c, { ended_at: iso(0), status: null, plan_code: null, billing_interval: null, free_until: null });
+    return { ok: true };
+  }
+  if (what === "clients") throw new HttpError(404, "No account has that email: the client has to sign up first");
+  if (what === "payouts") {
+    const owed = Number((partnerRow(p, false) as { owed_pence: number }).owed_pence);
+    if (owed !== b.expected_pence) throw new HttpError(409, "What is owed has changed");
+    for (const c of p.commissions) c.paid_out = true;
+    p.paid_pence += owed;
+    const made = { id: `o-${p.payouts.length + 1}`, paid_at: iso(0), amount_pence: owed, reference: b.reference ?? null };
+    p.payouts.unshift(made);
+    return made;
+  }
+  p.commissions.unshift({ ...line(`c-${p.commissions.length + 1}`, 0, null, 0), kind: "adjustment", percent: 0, plan_code: null, amount_pence: b.amount_pence, note: b.note });
+  return partnerRow(p, false);
+}
 
 function isAdmin() {
   return window.localStorage.getItem("accnomos.test.admin") === "1" || readJson<{ admin?: boolean }>(KEY, {}).admin === true;
@@ -158,8 +260,23 @@ export async function fakeCall<T>(fullPath: string, method: string, body?: unkno
     const a = account();
     return out({ ok: true, message: "Cancelled: nothing more is taken", account: { ...a, cancel_at_period_end: true } });
   }
+  if (path.startsWith("/billing/accountant-code/")) return out(offerFor(decodeURIComponent(path.split("/")[3])));
+  if (path === "/billing/accountant/remove") return out(saveAccount({ accountant: null }));
+  if (path === "/partner" || path.startsWith("/partner/")) {
+    // the signed-in accountant is the first of the list when a spec says so ({partner: true})
+    const me = readJson<{ partner?: boolean }>(KEY, {}).partner ? partnersList[0] : null;
+    if (path === "/partner") return out({ partner: me && { ...(partnerRow(me, false) as object), codes: me.codes, clients: me.clients, commissions: me.commissions, payouts: me.payouts }, signed_in_as: me ? me.email : "sam@sambuilds.example" });
+    if (!me) throw new HttpError(403, "This sign-in is not an accountant partner");
+    return out(accountantsApi(`/admin/accountants/${me.id}/clients/${path.split("/")[3]}/end`, "POST", undefined));
+  }
   if (path === "/billing/redeem") {
     const code = String((body as { code?: string }).code ?? "").trim().toUpperCase();
+    const o = offerFor(code);
+    if (o.valid) {
+      const free = o.kind === "free_months" ? { status: "comped" as const, comp_until: iso(365), plan_code: "ultimate" as const } : {};
+      const linked = saveAccount({ ...free, accountant: { name: String(o.name), firm: String(o.firm), since: iso(0), discount_percent: 25 } });
+      return out({ ok: true, message: "Pat Smith, Smith Books is now your accountant here", code, kind: o.kind, account: linked });
+    }
     return out(
       code === "YEARFREE"
         ? { ok: true, message: "12 months free applied.", code, kind: "free_months", account: { ...account(), status: "comped", comp_until: iso(365) } }
@@ -220,9 +337,10 @@ export async function fakeCall<T>(fullPath: string, method: string, body?: unkno
       audit: audit.filter((r) => r.account_id === u.id),
     });
   }
+  if (path.startsWith("/admin/accountants")) return out(accountantsApi(path, method, body));
   if (path === "/admin/codes") {
     if (method === "POST") {
-      const c = { redeemed_count: 0, active: true, plan_codes: null, max_redemptions: null, expires_at: null, duration_months: null, created_by: "admin@accnomos.example", created_at: new Date().toISOString(), stripe_coupon_id: null, ...(body as object) };
+      const c = { redeemed_count: 0, active: true, plan_codes: null, max_redemptions: null, expires_at: null, duration_months: null, created_by: "admin@accnomos.example", created_at: new Date().toISOString(), stripe_coupon_id: null, forever: false, accountant_id: null, ...(body as object) };
       codes.unshift(c);
       return out(c);
     }

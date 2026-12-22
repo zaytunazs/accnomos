@@ -53,7 +53,8 @@ def graph_me_stand_in(request: pytest.FixtureRequest, monkeypatch: pytest.Monkey
     async def stand_in(token: str, hint: str | None = None, kind: str | None = None) -> Identity:
         if not token.strip().removeprefix("Bearer ").strip():
             raise HTTPException(status_code=401, detail="X-Graph-Token header required")
-        return Identity(email=(hint or "").strip() or "sam@example.co.uk")
+        email = (hint or "").strip() or "sam@example.co.uk"
+        return Identity(email=email, login=email.lower())
 
     monkeypatch.setattr(identity, "verified_identity", stand_in)
 

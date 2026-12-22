@@ -285,8 +285,12 @@ export interface PromoCode {
   created_by: string | null;
   created_at: string | null;
   stripe_coupon_id: string | null;
-  /** percent/fixed: how many monthly invoices it repeats on (null: the first only). */
+  /** percent/fixed: how many monthly invoices it repeats on (null: the first only, unless `forever`). */
   duration_months: number | null;
+  /** percent/fixed: off every payment. The only discounts PayPal can take. */
+  forever: boolean;
+  /** An accountant partner's code (Admin, Accountants). */
+  accountant_id: string | null;
 }
 
 export function readCode(raw: unknown): PromoCode {
@@ -305,6 +309,8 @@ export function readCode(raw: unknown): PromoCode {
     created_at: strOrNull(o.created_at),
     stripe_coupon_id: strOrNull(o.stripe_coupon_id),
     duration_months: numOrNull(o.duration_months),
+    forever: o.forever === true,
+    accountant_id: strOrNull(o.accountant_id),
   };
 }
 
@@ -319,6 +325,7 @@ export interface CodeCreate {
   max_redemptions: number | null;
   expires_at: string | null;
   duration_months?: number | null;
+  forever?: boolean;
   active: boolean;
 }
 
@@ -331,9 +338,10 @@ export interface CodePatch {
 }
 
 /** What a code gives, in words. */
-export function describeCode(c: Pick<PromoCode, "kind" | "value">): string {
-  if (c.kind === "percent") return `${c.value}% off`;
-  if (c.kind === "fixed") return `£${(c.value / 100).toFixed(2)} off`;
+export function describeCode(c: Pick<PromoCode, "kind" | "value"> & { forever?: boolean }): string {
+  const every = c.forever ? " every payment" : "";
+  if (c.kind === "percent") return `${c.value}% off${every}`;
+  if (c.kind === "fixed") return `£${(c.value / 100).toFixed(2)} off${every}`;
   return `${c.value} month${c.value === 1 ? "" : "s"} free`;
 }
 

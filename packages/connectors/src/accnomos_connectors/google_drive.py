@@ -191,7 +191,12 @@ class GoogleIdentity(_GoogleHttp):
         email = str(info.get("email") or "").strip().lower()
         if not email:
             raise GoogleDriveError(401, "Google did not say which account this is (no email scope)")
-        return Identity(email=email, name=str(info.get("name") or ""), subject=str(info.get("sub") or ""))
+        return Identity(
+            email=email,
+            name=str(info.get("name") or ""),
+            subject=str(info.get("sub") or ""),
+            login=email if info.get("email_verified") in (True, "true") else "",
+        )
 
 
 class GoogleDriveStorageProvider(_GoogleHttp, StorageProvider):

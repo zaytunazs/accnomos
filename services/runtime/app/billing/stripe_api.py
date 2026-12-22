@@ -15,7 +15,7 @@ No SDK: each call is the documented form-encoded request, so the tests can check
   * Webhook endpoints (https://docs.stripe.com/api/webhook_endpoints/create): `url`, `enabled_events[]`; only the
     answer to creating one has its `secret`.
   * Coupons (https://docs.stripe.com/api/coupons/create): `percent_off` or `amount_off`+`currency`, `duration`
-    once|repeating (`duration_in_months`).
+    once|repeating (`duration_in_months`)|forever.
   * Products and prices (https://docs.stripe.com/api/prices/create): `recurring[interval]`, `tax_behavior=exclusive`
     (prices are ex VAT; Stripe Tax adds UK VAT at checkout).
   * Webhook signatures (https://docs.stripe.com/webhooks#verify-manually): `Stripe-Signature: t=<unix>,v1=<hex>`,
@@ -40,7 +40,7 @@ TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 TRANSPORT: httpx.AsyncBaseTransport | None = None  # tests: answer instead of api.stripe.com
 API = "https://api.stripe.com"
 TOLERANCE_S = 300
-WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles, and two more
+WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles
     "checkout.session.completed",
     "customer.subscription.created",
     "customer.subscription.updated",
@@ -48,7 +48,7 @@ WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles, and two more
     "customer.subscription.paused",
     "customer.subscription.resumed",
     "invoice.payment_failed",
-    # registered now for the accountants' commission, ignored until something handles them
+    # the accountants' commission
     "invoice.paid",
     "charge.refunded",
 )
@@ -252,13 +252,17 @@ class StripeBilling:
             data.append(("configuration", self.cfg.portal_config))
         return await self._call("POST", "/v1/billing_portal/sessions", data)
 
-    async def create_coupon(self, *, code: str, kind: str, value: int, duration_months: int | None) -> str:
+    async def create_coupon(
+        self, *, code: str, kind: str, value: int, duration_months: int | None, forever: bool = False
+    ) -> str:
         data = [("name", code), ("metadata[promo_code]", code)]
         if kind == "percent":
             data.append(("percent_off", str(value)))
         else:
             data += [("amount_off", str(value)), ("currency", "gbp")]
-        if duration_months:
+        if forever:
+            data.append(("duration", "forever"))
+        elif duration_months:
             data += [("duration", "repeating"), ("duration_in_months", str(duration_months))]
         else:
             data.append(("duration", "once"))
@@ -349,6 +353,14 @@ class StripeBilling:
 
     async def apply_coupon(self, sub_id: str, coupon: str) -> dict[str, Any]:
         return await self._call("POST", f"/v1/subscriptions/{sub_id}", [("discounts[0][coupon]", coupon)])
+
+    async def invoice_of(self, payment_intent: str) -> str | None:
+        """The invoice a payment was for (https://docs.stripe.com/api/invoice-payment/list): a charge no longer names
+        it."""
+        params = [("payment[type]", "payment_intent"), ("payment[payment_intent]", payment_intent), ("limit", "1")]
+        out = await self._call("GET", "/v1/invoice_payments", params=params)
+        found = next((p.get("invoice") for p in out.get("data", [])), None)
+        return str(found["id"] if isinstance(found, dict) else found) if found else None
 
     async def invoices(self, customer: str, limit: int = 5) -> list[dict[str, Any]]:
         out = await self._call("GET", "/v1/invoices", params=[("customer", customer), ("limit", str(limit))])

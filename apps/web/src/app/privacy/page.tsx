@@ -164,6 +164,13 @@ export default function PrivacyPage() {
           </p>
         )}
         <p>
+          <strong>Accountants who refer clients.</strong> If you accept an accountant&apos;s code, we keep a record that you are their client. While that
+          lasts, the accountant can see your name, email address, plan and whether you are in a trial, on free months or paying, and what you paid for
+          your plan before VAT, because we pay them a share of it. They never see your books this way. You can remove them at any time under Settings, Plan &amp; billing;
+          they then see only your name and email, the dates and the payments that already earned them a share. For the accountants themselves we keep their name, firm, sign-in
+          email address, codes, and what we owe and have paid them.
+        </p>
+        <p>
           <strong>Problem reports.</strong> If you use Report a problem, we keep your message, the page you were on, the app version, your browser or
           phone type and a screenshot only if you choose to attach one, until the report is closed and for 12 months after.
         </p>

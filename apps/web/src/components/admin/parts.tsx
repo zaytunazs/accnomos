@@ -18,6 +18,7 @@ export const input = "h-10 rounded-xl border border-border bg-white px-3 text-sm
 const TABS: { href: string; label: string }[] = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/users", label: "Users" },
+  { href: "/admin/accountants", label: "Accountants" },
   { href: "/admin/codes", label: "Promo codes" },
   { href: "/admin/plans", label: "Plans" },
   { href: "/admin/analytics", label: "Analytics" },
@@ -60,7 +61,7 @@ export default function AdminFrame({ title, description, children }: { title: st
       <nav aria-label="Admin" className="mt-4 overflow-x-auto">
         <ul className="flex gap-1 whitespace-nowrap border-b border-border pb-2">
           {TABS.map((t) => {
-            const here = t.href === "/admin" ? path === "/admin" : path.startsWith(t.href) || (t.href === "/admin/users" && path.startsWith("/admin/user"));
+            const here = t.href === "/admin" ? path === "/admin" : path.startsWith(t.href) || (t.href === "/admin/users" && path.startsWith("/admin/user")) || (t.href === "/admin/accountants" && path.startsWith("/admin/accountant"));
             return (
               <li key={t.href}>
                 <Link href={t.href} aria-current={here ? "page" : undefined} className={`inline-flex h-10 items-center rounded-xl px-3 text-[15px] font-bold ${here ? "bg-teal-tint text-teal-dark" : "text-ink hover:bg-ground"}`}>

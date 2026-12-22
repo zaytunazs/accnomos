@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.billing import analytics, fakes, stripe_api
+from app.billing import analytics, fakes, partners, stripe_api
 from app.billing import plans as P
 from app.billing import registry as R
 from app.billing import routes as billing_routes
@@ -193,6 +193,33 @@ def test_api_shapes_match_the_snapshot(reg: R.MemoryRegistry, client: TestClient
         client.patch(f"/admin/bug-reports/{bug_id}", json={"status": "triaged", "admin_notes": "Seen"}, headers=A)
     )
     out["GET /admin/bug-reports/{id}/screenshot"] = ok(client.get(f"/admin/bug-reports/{bug_id}/screenshot", headers=A))
+
+    # ---- accountant partners ---------------------------------------------------------------------------------------
+    pat = {"X-Graph-Token": "tok", "X-User": "pat@smith-books.example"}
+    who = {"name": "Pat Smith", "firm": "Smith Books", "email": pat["X-User"], "code": "SMITH25"}
+    out["POST /admin/accountants"] = ok(client.post("/admin/accountants", json=who, headers=A), 201)
+    one = f"/admin/accountants/{out['POST /admin/accountants']['id']}"
+    gift = {"kind": "free_months", "value": 12, "plan_code": "ultimate", "max_redemptions": 5, "code": "SMITHFREE"}
+    out["POST /admin/accountants/{id}/codes"] = ok(client.post(f"{one}/codes", json=gift, headers=A), 201)
+    out["POST /admin/accountants/{id}/clients"] = ok(
+        client.post(f"{one}/clients", json={"client": acc_id}, headers=A), 201
+    )
+    linked = reg.accounts[acc_id]
+    asyncio.run(partners.record_payment(reg, linked, "stripe:in_1", gross=1200, net=1000, plan="starter"))
+    out["PATCH /admin/accountants/{id}"] = ok(client.patch(one, json={"notes": "BACS"}, headers=A))
+    out["POST /admin/accountants/{id}/payouts"] = ok(
+        client.post(f"{one}/payouts", json={"expected_pence": 250, "reference": "BACS 1"}, headers=A), 201
+    )
+    fix = {"amount_pence": -50, "note": "Correction"}
+    out["POST /admin/accountants/{id}/adjustments"] = ok(client.post(f"{one}/adjustments", json=fix, headers=A), 201)
+    out["GET /admin/accountants"] = ok(client.get("/admin/accountants", headers=A))
+    out["GET /admin/accountants/{id}"] = ok(client.get(one, headers=A))
+    out["GET /partner"] = ok(client.get("/partner", headers=pat))
+    out["GET /partner (not a partner)"] = ok(client.get("/partner", headers=H))
+    out["GET /billing/accountant-code/{code}"] = ok(client.get("/billing/accountant-code/SMITH25"))
+    out["GET /billing/accountant-code/{code} (unknown)"] = ok(client.get("/billing/accountant-code/NOPE"))
+    out["GET /account (with an accountant)"] = ok(client.get("/account", headers=H))
+    out["POST /billing/accountant/remove"] = ok(client.post("/billing/accountant/remove", headers=H))
 
     # ---- change plan and cancel (the same shapes for PayPal: tests/test_billing_paypal.py) --------------------------
     reg.accounts[acc_id].update(

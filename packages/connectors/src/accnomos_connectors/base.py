@@ -273,6 +273,9 @@ class Identity(BaseModel):
     # The provider's stable id for the person (Graph `/me` `id`, Google's `sub`), "" when not given. Unlike the email
     # it never changes, so the account registry keys on it (services/runtime/app/billing).
     subject: str = ""
+    # The address they sign in with, "" when the provider has not verified it. `email` above is where to write to: a
+    # work tenant can set that to an address that is not theirs, so use `login` to recognise someone by address.
+    login: str = ""
 
 
 class SharingProvider(ABC):

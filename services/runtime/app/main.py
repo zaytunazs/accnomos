@@ -445,11 +445,15 @@ app.include_router(close_router)
 
 from app.billing import service as billing_service  # noqa: E402
 from app.billing.admin import router as billing_admin_router  # noqa: E402  /admin/* (ADMIN_EMAILS only)
+from app.billing.admin_accountants import router as billing_accountants_router  # noqa: E402  /admin/accountants
 from app.billing.analytics import router as billing_analytics_router  # noqa: E402  POST /events, /bug-reports
 from app.billing.routes import router as billing_router  # noqa: E402  /plans, /account, /billing/*
+from app.billing.routes_partner import router as billing_partner_router  # noqa: E402  /partner
 
 app.include_router(billing_router)
 app.include_router(billing_admin_router)
+app.include_router(billing_accountants_router)
+app.include_router(billing_partner_router)
 app.include_router(billing_analytics_router)
 
 from app.support.routes import admin_router as support_admin_router  # noqa: E402  /admin/support/* (ADMIN_EMAILS)

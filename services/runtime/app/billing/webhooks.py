@@ -10,6 +10,7 @@ Handled (https://docs.stripe.com/billing/subscriptions/webhooks, checked 11 Nov 
   * `customer.subscription.created|updated|deleted|paused|resumed`: status, plan, interval, trial end, period end and
     cancel-at-period-end. Stripe `paused` (a trial ended without a card) is our `trial_ended` (read-only).
   * `invoice.payment_failed`: `past_due` (the subscription update that follows says the same).
+  * `invoice.paid` and `charge.refunded`: the commission of the client's accountant (app/billing/partners.py).
 """
 
 from __future__ import annotations
@@ -17,11 +18,12 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from fastapi import HTTPException
 
-from app.billing import payments, stripe_api
+from app.billing import partners, payments, paypal_api, stripe_api
 from app.billing import plans as P
 from app.billing import service as S
 from app.billing.registry import Registry, Row
@@ -98,7 +100,54 @@ async def _dispatch(reg: Registry, event_type: str, obj: dict[str, Any]) -> bool
             await reg.update_account(acc["id"], {"status": "past_due"})
             S.forget(acc)
             return True
+    if event_type == "invoice.paid":
+        return await _invoice_paid(reg, obj)
+    if event_type == "charge.refunded":
+        return await _charge_refunded(reg, obj)
     return False
+
+
+def _invoice_subscription(inv: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """(subscription id, its metadata); older API versions keep them at the top of the invoice."""
+    parent = (inv.get("parent") or {}).get("subscription_details") or {}
+    details = parent or inv.get("subscription_details") or {}
+    sub = parent.get("subscription") or inv.get("subscription") or ""
+    return str(sub.get("id") if isinstance(sub, dict) else sub), details.get("metadata") or {}
+
+
+async def _invoice_paid(reg: Registry, inv: dict[str, Any]) -> bool:
+    paid, total = int(inv.get("amount_paid") or 0), int(inv.get("total") or 0)
+    if not str(inv.get("billing_reason") or "").startswith("subscription") or paid <= 0 or total <= 0:
+        return False  # a top-up, or the £0 invoice that starts a trial
+    sub_id, meta = _invoice_subscription(inv)
+    acc = await _account_for(reg, {"metadata": meta, "customer": inv.get("customer")})
+    if acc is None:
+        log.warning("invoice.paid for an unknown account")
+        return False
+    current = acc.get("stripe_subscription_id")
+    if current and sub_id and current != sub_id:
+        return False  # a second subscription, stopped and refunded by hand (_note_duplicate)
+    ex_vat = inv.get("total_excluding_tax")
+    net = partners.share(int(ex_vat if ex_vat is not None else total), min(paid, total), total)
+    plan = meta.get("plan_code") or acc.get("plan_code")
+    return await partners.record_payment(reg, acc, f"stripe:{inv['id']}", gross=paid, net=net, plan=plan)
+
+
+async def _charge_refunded(reg: Registry, charge: dict[str, Any]) -> bool:
+    refunded, intent = int(charge.get("amount_refunded") or 0), charge.get("payment_intent")
+    invoice = charge.get("invoice")  # older API versions
+    if not invoice and intent and (client := stripe_api.client()) is not None:
+        invoice = await client.invoice_of(str(intent))
+    if not invoice:
+        return False
+    return await partners.record_refund(
+        reg,
+        f"stripe:{invoice}",
+        f"stripe:{charge['id']}:{refunded}",
+        refunded=refunded,
+        of=int(charge.get("amount") or 0),
+        total=True,
+    )
 
 
 async def _checkout_completed(reg: Registry, obj: dict[str, Any]) -> bool:
@@ -199,13 +248,15 @@ async def _subscription(reg: Registry, sub: dict[str, Any], deleted: bool) -> bo
 # (PayPal's ids are `WH-…`); a failed event is forgotten again so PayPal's retry gets another go.
 #
 #   * BILLING.SUBSCRIPTION.ACTIVATED / UPDATED: the subscription speaks for the account (`custom_id` = our account
-#     id): plan and interval from the plan id (PAYPAL_PLAN_* env), period end from `billing_info.next_billing_time`.
+#     id, then `|CODE` when a promo code was used): plan and interval from the plan id (PAYPAL_PLAN_* env),
+#     period end from `billing_info.next_billing_time`.
 #     ACTIVE with a `start_time` still ahead (subscribed during our trial or a comp) is `trialing` until then.
 #     SUSPENDED is `past_due`; CANCELLED / EXPIRED as below.
 #   * BILLING.SUBSCRIPTION.CANCELLED / EXPIRED: see service.paypal_cancelled_patch (paid-for time is kept).
 #   * BILLING.SUBSCRIPTION.SUSPENDED and BILLING.SUBSCRIPTION.PAYMENT.FAILED: `past_due`.
 #   * PAYMENT.SALE.COMPLETED: a payment on the subscription (`billing_agreement_id`): `active`, comp over, and the
-#     period end refreshed from the subscription.
+#     period end refreshed from the subscription. It is also the accountant's commission; PAYMENT.SALE.REFUNDED and
+#     PAYMENT.SALE.REVERSED take it back (app/billing/partners.py).
 #   * CHECKOUT.ORDER.APPROVED for a top-up order (`custom_id` = `topup:<account id>`): captured here, and 100
 #     documents added once the capture is COMPLETED. A second delivery (or an order already captured) adds nothing.
 
@@ -236,7 +287,10 @@ async def _paypal_dispatch(reg: Registry, client: Any, event_type: str, res: dic
     if event_type in ("BILLING.SUBSCRIPTION.ACTIVATED", "BILLING.SUBSCRIPTION.UPDATED"):
         if event_type.endswith("ACTIVATED") and await _paypal_duplicate(reg, client, res):
             return False
-        return await _paypal_subscription(reg, res)
+        done = await _paypal_subscription(reg, res)
+        if done and event_type.endswith("ACTIVATED"):
+            await _paypal_code(reg, res)
+        return done
     if event_type in ("BILLING.SUBSCRIPTION.CANCELLED", "BILLING.SUBSCRIPTION.EXPIRED"):
         return await _paypal_ended(reg, res, expired=event_type.endswith("EXPIRED"))
     if event_type in ("BILLING.SUBSCRIPTION.SUSPENDED", "BILLING.SUBSCRIPTION.PAYMENT.FAILED"):
@@ -248,15 +302,40 @@ async def _paypal_dispatch(reg: Registry, client: Any, event_type: str, res: dic
         return False
     if event_type == "PAYMENT.SALE.COMPLETED":
         return await _paypal_sale(reg, client, res)
+    if event_type == "PAYMENT.SALE.REFUNDED":
+        amount = _paypal_pence((res.get("amount") or {}).get("total"))
+        return await partners.record_refund(
+            reg, f"paypal:{res.get('sale_id')}", f"paypal:{res.get('id')}", refunded=abs(amount or 0)
+        )
+    if event_type == "PAYMENT.SALE.REVERSED":  # taken back by a chargeback: the resource is the sale itself
+        sale = f"paypal:{res.get('id')}"
+        amount = _paypal_pence((res.get("amount") or {}).get("total"))
+        return await partners.record_refund(reg, sale, f"{sale}:reversed", refunded=abs(amount or 0), total=True)
     if event_type == "CHECKOUT.ORDER.APPROVED":
         return await _paypal_topup(reg, client, res)
     return False
 
 
+def _paypal_pence(value: Any) -> int | None:
+    try:
+        return int((Decimal(str(value)) * 100).to_integral_value())
+    except InvalidOperation:
+        return None
+
+
+async def _paypal_code(reg: Registry, sub: dict[str, Any]) -> None:
+    """Count the promo code the subscription was started with (once per account, like the card checkout's)."""
+    account_id, code = paypal_api.split_custom(sub.get("custom_id"))
+    if not code or any(r["code"] == code for r in await reg.redemptions(account_id)):
+        return
+    if await reg.claim_code(code, account_id) is None:
+        log.warning("promo code used at checkout could not be counted (expired or used up meanwhile)")
+
+
 async def _paypal_duplicate(reg: Registry, client: Any, res: dict[str, Any]) -> bool:
     """True when this newly approved subscription is a second one (see _note_duplicate); it is cancelled at PayPal."""
     sub_id = str(res.get("id") or "")
-    acc = await reg.get_account(str(res["custom_id"])) if res.get("custom_id") else None
+    acc = await reg.get_account(paypal_api.split_custom(res["custom_id"])[0]) if res.get("custom_id") else None
     current = acc.get("stripe_subscription_id") if acc else None
     if acc is None or not sub_id or not current or current == sub_id:
         return False
@@ -271,7 +350,7 @@ async def _paypal_account(reg: Registry, res: dict[str, Any], sub_id: str) -> Ro
     the account's current subscription speaks for it (an older one, after a re-subscribe, is ignored)."""
     acc = None
     if custom := res.get("custom_id") or res.get("custom"):
-        acc = await reg.get_account(str(custom))
+        acc = await reg.get_account(paypal_api.split_custom(custom)[0])
     if acc is None and sub_id:
         acc = await reg.get_account_by_subscription(sub_id)
     if acc is None:
@@ -284,8 +363,6 @@ async def _paypal_account(reg: Registry, res: dict[str, Any], sub_id: str) -> Ro
 
 
 async def _paypal_subscription(reg: Registry, sub: dict[str, Any]) -> bool:
-    from app.billing import paypal_api
-
     sub_id = str(sub.get("id") or "")
     status = str(sub.get("status") or "")
     if status in ("CANCELLED", "EXPIRED"):
@@ -337,15 +414,24 @@ async def _paypal_ended(reg: Registry, sub: dict[str, Any], expired: bool) -> bo
 
 
 async def _paypal_sale(reg: Registry, client: Any, sale: dict[str, Any]) -> bool:
-    from app.billing import paypal_api
-
     sub_id = str(sale.get("billing_agreement_id") or "")
     if not sub_id or str(sale.get("state") or "completed").lower() != "completed":
         return False
     acc = await reg.get_account_by_subscription(sub_id)
-    if acc is None:
-        log.warning("PayPal sale for an unknown subscription")
-        return False
+    if acc is None:  # the first payment can be told before the subscription's own event: link it now
+        try:
+            sub = await client.subscription(sub_id)
+        except paypal_api.PayPalError as exc:
+            if exc.status != 404:
+                raise
+            sub = {}
+        if await _paypal_duplicate(reg, client, sub) or not await _paypal_subscription(reg, sub):
+            log.warning("PayPal sale for an unknown subscription")
+            return False
+        await _paypal_code(reg, sub)
+        acc = await reg.get_account_by_subscription(sub_id)
+        if acc is None:
+            return False
     patch: Row = {"status": "active", "comp_until": None}
     try:
         sub = await client.subscription(sub_id)
@@ -358,12 +444,24 @@ async def _paypal_sale(reg: Registry, client: Any, sale: dict[str, Any]) -> bool
     S.forget(acc)
     if before != "active":
         await S.emit(reg, updated, "subscription_active", {"plan": updated.get("plan_code")})
+    await _paypal_commission(reg, client, updated, sale)
     return True
 
 
-async def _paypal_topup(reg: Registry, client: Any, order: dict[str, Any]) -> bool:
-    from app.billing import paypal_api
+async def _paypal_commission(reg: Registry, client: Any, acc: Row, sale: dict[str, Any]) -> None:
+    amount = sale.get("amount") or {}
+    gross = _paypal_pence(amount.get("total"))
+    if not gross or not sale.get("id") or amount.get("currency", "GBP") != "GBP":
+        return
+    tax = _paypal_pence((amount.get("details") or {}).get("tax"))
+    if tax:
+        net = gross - tax
+    else:  # the VAT that PayPal adds to every plan payment
+        net = int((Decimal(gross) * 100 / (100 + Decimal(client.cfg.vat_percent))).quantize(Decimal(1), ROUND_HALF_UP))
+    await partners.record_payment(reg, acc, f"paypal:{sale['id']}", gross=gross, net=net, plan=acc.get("plan_code"))
 
+
+async def _paypal_topup(reg: Registry, client: Any, order: dict[str, Any]) -> bool:
     units = order.get("purchase_units") or [{}]
     custom = str((units[0] or {}).get("custom_id") or "")
     if not custom.startswith("topup:") or not order.get("id"):

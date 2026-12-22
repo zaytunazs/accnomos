@@ -195,6 +195,11 @@ yet: docs/HONESTY.md), with an account made for the trial: its Stripe customer e
 repository variable `PAYMENTS_PROVIDER` to the same list so the pricing and privacy pages name both. Buy one plan with each,
 check the account shows it, cancel and refund. `PAYMENTS_LIVE=1` also allows live accounts for invoice payment links (3a).
 
+**Accountant referrals.** Run `supabase/migrations/0003_accountant_partners.sql` on the live database before deploying this
+version of the runtime. If a Stripe webhook was made before it, run the setup script again with `--new-webhook`: commission
+needs the `invoice.paid` and `charge.refunded` events. Then add accountants in Admin, Accountants. Commission is paid by
+hand (bank transfer, say) and recorded there. On PayPal a discount is sent as a lower price on the subscription.
+
 After changing a price in Admin, Plans, run the script again with `--live --new-plans`: Admin moves only Stripe's price, not
 PayPal's plans or the portal's list. VAT is added on top of the plan prices by both (PayPal: `PAYPAL_VAT_PERCENT`, 20): right only
 while the business is VAT registered.

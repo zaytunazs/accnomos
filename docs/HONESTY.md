@@ -763,3 +763,8 @@ every sharing call ran against httpx mocks shaped like the Microsoft Learn examp
 - Manage billing opens PayPal's own "automatic payments" page (`paypal.com/myaccount/autopay/`); PayPal has no
   per-merchant customer portal. The top-up is a PayPal order captured by the `CHECKOUT.ORDER.APPROVED` webhook, so a
   top-up shows only once the webhook is set up.
+- **Accountant referrals (22 Dec 2026) are checked against fakes only.** PayPal's price override at sign-up and on a plan
+  change, Stripe's every-payment coupon, and the commission read from `invoice.paid`, `charge.refunded` and PayPal's sale
+  webhooks follow the documented shapes and have met neither provider. The migration has run on a local Postgres, not on
+  the live database. Commission is a record of what is owed: Accnomos sends no money and makes no statement or invoice
+  for the accountant.
