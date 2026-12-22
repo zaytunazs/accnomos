@@ -34,8 +34,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
 
 from app.ai.ask import call_json_model
-from app.ai.config import AiConfig
+from app.ai.config import AiConfig, is_test_mode
 from app.ai.extract import ExtractionError, parse_model_json
+from app.ai.providers import provider_config
 from app.schemas import strict_json_schema
 from app.security import TokenBucket
 from app.validation import StrictBody
@@ -292,7 +293,14 @@ def fallback_from_notes(sections: list[Section]) -> str:
 
 
 def public_config() -> AiConfig:
-    """The server's own model for the public chat: local (Glimmer) unless PUBLIC_CHAT_AI_MODE=key is set on purpose."""
+    """The server's own model for the public chat, unless PUBLIC_CHAT_AI_MODE=key or PUBLIC_CHAT_MODEL is set:
+    the model server at SPARK_LLM_BASE when there is one, else Ollama. Never a paid backup: anyone can ask here without
+    signing in, so when our own server is down the visitor gets the notes."""
+    chosen = os.getenv("PUBLIC_CHAT_AI_MODE") or os.getenv("PUBLIC_CHAT_MODEL")
+    if not chosen and (os.getenv("SPARK_LLM_BASE") or "").strip() and not is_test_mode():
+        own = provider_config("spark")
+        if own is not None:
+            return own
     return AiConfig.resolve(
         mode=os.getenv("PUBLIC_CHAT_AI_MODE") or "local", model=os.getenv("PUBLIC_CHAT_MODEL") or None
     )
