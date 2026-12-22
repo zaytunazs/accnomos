@@ -306,8 +306,8 @@ async def test_health_reads_googles_model_names(monkeypatch: pytest.MonkeyPatch)
 async def test_a_key_without_its_own_workspace_names_one(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AI_PROVIDERS", "anthropic")
     seen = _fake(monkeypatch)
-    await call_json_model(cfg(), MSGS, SCHEMA, "t")
+    await call_json_model(MSGS, cfg(), SCHEMA, "t")
     assert "anthropic-workspace-id" not in seen[0][2]
     monkeypatch.setenv("ANTHROPIC_WORKSPACE_ID", "wrkspc_test")
-    await call_json_model(cfg(), MSGS, SCHEMA, "t")
+    await call_json_model(MSGS, cfg(), SCHEMA, "t")
     assert seen[1][2]["anthropic-workspace-id"] == "wrkspc_test"
