@@ -1,7 +1,8 @@
 """PayPal Subscriptions for Accnomos's own plans (not the users' invoice payment links: app/payment_providers.py).
 
 `paypal` in `PAYMENTS_PROVIDER` (app/billing/payments.py). Sandbox by default (`PAYPAL_BASE`, the same REST app as the
-invoice links: `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET`); PayPal's live API is refused unless `PAYMENTS_LIVE=1`.
+invoice links: `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET`); PayPal's live API is refused unless `PAYMENTS_LIVE=1`,
+which also turns to the plans' own `PLANS_PAYPAL_...` settings (`payments.plan_keys`).
 
 No SDK: each call is the documented JSON request, so the tests can check it field by field through `TRANSPORT`
 (app/billing/fakes.py). Checked on 11 Nov 2026 against PayPal's published OpenAPI files and pages:
@@ -50,7 +51,7 @@ Decisions (docs/billing/PLANS_AND_CONTRACT.md):
     false}, so PayPal adds 20% UK VAT on top (Starter £10 + £2). One flat rate: PayPal has no Stripe Tax equivalent,
     so no reverse charge for non-UK business customers. The top-up order carries the 60p VAT as item tax.
   * **Plan ids** come from env, `PAYPAL_PLAN_<STARTER|COMPREHENSIVE|ULTIMATE>_<MONTH|YEAR>` (made once by
-    `tools/paypal_billing_setup.py`), so no Supabase column is added.
+    `tools/plan_payments_setup.py`), so no Supabase column is added.
   * **Ids are kept in the existing columns:** the PayPal subscription id (`I-…`) in `accounts.stripe_subscription_id`
     (unique, and the code that asks "has a subscription?" works for both). The payer id is not kept: one PayPal
     account may pay for several Accnomos accounts, and `stripe_customer_id` is unique. Renaming the columns is a later
@@ -84,6 +85,19 @@ SANDBOX = "https://api-m.sandbox.paypal.com"
 LIVE = "https://api-m.paypal.com"
 BRAND = "Accnomos"
 INTERVAL_UNIT = {"month": "MONTH", "year": "YEAR"}
+WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles, and two more
+    "BILLING.SUBSCRIPTION.ACTIVATED",
+    "BILLING.SUBSCRIPTION.UPDATED",
+    "BILLING.SUBSCRIPTION.CANCELLED",
+    "BILLING.SUBSCRIPTION.EXPIRED",
+    "BILLING.SUBSCRIPTION.SUSPENDED",
+    "BILLING.SUBSCRIPTION.PAYMENT.FAILED",
+    "PAYMENT.SALE.COMPLETED",
+    "CHECKOUT.ORDER.APPROVED",
+    # registered now for the accountants' commission, ignored until something handles them
+    "PAYMENT.SALE.REFUNDED",
+    "PAYMENT.SALE.REVERSED",
+)
 VERIFY_HEADERS = {
     "auth_algo": "PAYPAL-AUTH-ALGO",
     "cert_url": "PAYPAL-CERT-URL",
@@ -127,11 +141,14 @@ class PayPalSettings:
 
 
 def settings() -> PayPalSettings:
+    from app.billing import payments
+
+    keys = payments.plan_keys("paypal")
     web = (os.getenv("ACCNOMOS_WEB_URL") or "http://localhost:3000").rstrip("/")
     return PayPalSettings(
-        client_id=os.getenv("PAYPAL_CLIENT_ID", "").strip(),
-        client_secret=os.getenv("PAYPAL_CLIENT_SECRET", "").strip(),
-        base=(os.getenv("PAYPAL_BASE", "").strip().rstrip("/") or SANDBOX),
+        client_id=keys["PAYPAL_CLIENT_ID"],
+        client_secret=keys["PAYPAL_CLIENT_SECRET"],
+        base=(keys["PAYPAL_BASE"].rstrip("/") or SANDBOX),
         webhook_id=os.getenv("PAYPAL_WEBHOOK_ID", "").strip(),
         return_url=(os.getenv("BILLING_RETURN_URL") or f"{web}/settings/billing").strip(),
         vat_percent=os.getenv("PAYPAL_VAT_PERCENT", "").strip() or "20",
@@ -262,7 +279,7 @@ class PayPalBilling:
             raise _error(resp)
         return resp.json() if resp.content else {}
 
-    # ---- catalog and plans (tools/paypal_billing_setup.py) ------------------------------------------------------
+    # ---- catalog and plans (tools/plan_payments_setup.py) -------------------------------------------------------
 
     async def create_product(self) -> str:
         out = await self._call(
@@ -310,6 +327,26 @@ class PayPalBilling:
             "POST", "/v1/billing/plans", body, request_id=f"accnomos-plan-{plan_code}-{interval}-{pence}"
         )
         return str(out["id"])
+
+    async def has_plan(self, plan_id: str) -> bool:
+        """Whether this account has the plan: a sandbox id is a 404 with the live credentials."""
+        try:
+            await self._call("GET", f"/v1/billing/plans/{plan_id}")
+        except PayPalError as exc:
+            if exc.status == 404:
+                return False
+            raise
+        return True
+
+    async def webhook(self, url: str) -> str:
+        """The id of the app's webhook for `url`, made with our events when there is none (`GET` and `POST
+        /v1/notifications/webhooks`; an app may register a URL once)."""
+        found = await self._call("GET", "/v1/notifications/webhooks")
+        for hook in found.get("webhooks", []):
+            if hook.get("url") == url:
+                return str(hook["id"])
+        body = {"url": url, "event_types": [{"name": name} for name in WEBHOOK_EVENTS]}
+        return str((await self._call("POST", "/v1/notifications/webhooks", body))["id"])
 
     # ---- subscriptions -------------------------------------------------------------------------------------------
 
@@ -422,7 +459,9 @@ class PayPalBilling:
 
 
 def live_refused(cfg: PayPalSettings) -> bool:
-    return not cfg.sandbox and os.getenv("PAYMENTS_LIVE", "").strip() != "1"
+    from app.billing import payments
+
+    return not cfg.sandbox and not payments.live()
 
 
 def client() -> PayPalBilling | None:

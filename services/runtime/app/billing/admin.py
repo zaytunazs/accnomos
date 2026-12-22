@@ -369,7 +369,7 @@ async def _new_price(client: stripe_api.StripeBilling, plan: Row, interval: str,
     product = None
     old = plan.get(f"stripe_price_{interval}") or plan.get("stripe_price_month") or plan.get("stripe_price_year")
     if old:
-        product = (await client.retrieve_price(str(old))).get("product")
+        product = (await client.existing_price(str(old)) or {}).get("product")
     if not product:
         product = await client.create_product(plan["code"], plan["name"])
     return await client.create_price(product=str(product), plan_code=plan["code"], interval=interval, pence=pence)
@@ -407,23 +407,31 @@ async def patch_plan(code: str, body: PlanPatch, admin: Admin) -> Row:
     return updated or plan
 
 
-@router.post("/plans/sync-stripe")
-async def sync_prices(admin: Admin) -> dict[str, Any]:
-    """Create the Stripe product and the monthly and yearly prices for every plan that has none yet."""
-    client = _stripe()
+async def make_prices(registry: Registry, client: stripe_api.StripeBilling) -> dict[str, dict[str, str]]:
+    """Create the Stripe product and the monthly and yearly prices for every plan whose price is missing from this
+    Stripe account: never made, or made with the test key before the live one."""
     made: dict[str, dict[str, str]] = {}
-    for plan in await reg().list_plans():
+    for plan in await registry.list_plans():
         patch: Row = {}
         for interval in ("month", "year"):
-            if not plan.get(f"stripe_price_{interval}"):
-                try:
-                    price = await _new_price(client, {**plan, **patch}, interval, int(plan[f"price_{interval}_pence"]))
-                except stripe_api.StripeError as exc:
-                    raise HTTPException(502, f"Stripe refused: {exc.message}") from exc
-                patch[f"stripe_price_{interval}"] = price
+            key = f"stripe_price_{interval}"
+            if plan.get(key) and await client.existing_price(str(plan[key])) is not None:
+                continue
+            pence = int(plan[f"price_{interval}_pence"])
+            patch[key] = await _new_price(client, {**plan, **patch}, interval, pence)
         if patch:
-            await reg().update_plan(plan["code"], patch)
+            await registry.update_plan(plan["code"], patch)
             made[plan["code"]] = patch
+    return made
+
+
+@router.post("/plans/sync-stripe")
+async def sync_prices(admin: Admin) -> dict[str, Any]:
+    client = _stripe()
+    try:
+        made = await make_prices(reg(), client)
+    except stripe_api.StripeError as exc:
+        raise HTTPException(502, f"Stripe refused: {exc.message}") from exc
     S.forget()
     await reg().add_audit(admin, None, "sync_prices", {"created": made})
     return {"ok": True, "created": made}
