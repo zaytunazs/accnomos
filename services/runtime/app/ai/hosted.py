@@ -75,10 +75,9 @@ async def post_chat(
     client: httpx.AsyncClient, cfg: AiConfig, body: Mapping[str, Any], headers: Mapping[str, str]
 ) -> httpx.Response:
     """POST a chat-completions body to an OpenAI-style provider."""
-    url = f"{cfg.base_url}/chat/completions"
     hdrs = cfg.auth_headers() if cfg.provider == "spark" else dict(headers)  # our own server takes no key
     payload = request_body(cfg, body)
-    r = await client.post(url, json=payload, headers=hdrs)
+    r = await client.post(f"{cfg.base_url}/chat/completions", json=payload, headers=hdrs)
     if cfg.provider == "gemini" and (again := without_schema(cfg, r.status_code, payload)) is not None:
-        r = await client.post(url, json=again, headers=hdrs)
+        r = await client.post(f"{cfg.base_url}/chat/completions", json=again, headers=hdrs)
     return r
