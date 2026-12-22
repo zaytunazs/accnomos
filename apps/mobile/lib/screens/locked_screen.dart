@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/plan_access.dart';
 import '../services/plan_limit.dart';
@@ -8,16 +7,15 @@ import '../theme.dart';
 import 'settings_screen.dart';
 
 /// In place of the tabs once the 30 read-only days are over
-/// (services/plan_access.dart). On iOS it says what happened with no price,
-/// link or "on the web" ([StorePolicy.purchaseLinksAllowed]).
+/// (services/plan_access.dart). It never links to the plan page, and on iOS it
+/// doesn't name the website either ([StorePolicy.purchaseHintsAllowed]).
 class LockedScreen extends StatefulWidget {
-  const LockedScreen({super.key, required this.info, this.open, this.purchaseLinksAllowed});
+  const LockedScreen({super.key, required this.info, this.purchaseHintsAllowed});
 
   final PlanLimitInfo info;
 
-  /// Test seams.
-  final Future<void> Function(Uri uri)? open;
-  final bool? purchaseLinksAllowed;
+  /// Test seam.
+  final bool? purchaseHintsAllowed;
 
   @override
   State<LockedScreen> createState() => _LockedScreenState();
@@ -34,7 +32,7 @@ class _LockedScreenState extends State<LockedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final links = widget.purchaseLinksAllowed ?? StorePolicy.purchaseLinksAllowed;
+    final hints = widget.purchaseHintsAllowed ?? StorePolicy.purchaseHintsAllowed;
     return Scaffold(
       key: const Key('account-locked'),
       appBar: AppBar(
@@ -55,19 +53,14 @@ class _LockedScreenState extends State<LockedScreen> {
             Text(widget.info.title, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12),
             Text(widget.info.sentence),
+            if (hints) ...[
+              const SizedBox(height: 12),
+              Text('${widget.info.webHint} Then come back and tap Check again.'),
+            ],
             const SizedBox(height: 12),
             const Text('Your documents and books are in your own OneDrive or Google Drive.',
                 style: TextStyle(color: AccnomosColors.muted)),
             const SizedBox(height: 20),
-            if (links) ...[
-              FilledButton(
-                key: const Key('locked-open-web'),
-                onPressed: () => (widget.open ??
-                    (u) => launchUrl(u, mode: LaunchMode.externalApplication))(Uri.parse(planBillingUrl)),
-                child: Text(widget.info.webAction),
-              ),
-              const SizedBox(height: 8),
-            ],
             OutlinedButton(
               key: const Key('locked-check'),
               onPressed: _checking ? null : _check,

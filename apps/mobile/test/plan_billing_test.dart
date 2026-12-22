@@ -60,7 +60,7 @@ void main() {
     });
 
     Future<void> openDialog(WidgetTester tester, PlanLimitInfo info,
-        {required bool links, void Function(Uri)? opened}) async {
+        {required bool hints}) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: Builder(
@@ -69,8 +69,7 @@ void main() {
                 context: context,
                 builder: (_) => PlanLimitDialog(
                   info: info,
-                  purchaseLinksAllowed: links,
-                  open: (u) async => opened?.call(u),
+                  purchaseHintsAllowed: hints,
                 ),
               ),
               child: const Text('go'),
@@ -82,36 +81,30 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Android: the limit dialog opens the web plan page, not an in-app purchase',
-        (tester) async {
-      Uri? opened;
-      await openDialog(tester, PlanLimitInfo.parse(402, limitBody)!,
-          links: true, opened: (u) => opened = u);
-      expect(find.byKey(const Key('plan-limit-dialog')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('plan-limit-open-web')));
-      await tester.pumpAndSettle();
-      expect(opened.toString(), 'https://accnomos.com/settings#plan-billing');
-      expect(find.byKey(const Key('plan-limit-dialog')), findsNothing);
-    });
-
-    testWidgets('Android: read-only says the trial ended and links to choose a plan',
-        (tester) async {
-      Uri? opened;
-      await openDialog(tester, PlanLimitInfo.parse(402, readOnlyBody)!,
-          links: true, opened: (u) => opened = u);
-      expect(find.text('Your free trial has ended'), findsOneWidget);
-      expect(find.text('Choose a plan on the web'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('plan-limit-open-web')));
-      await tester.pumpAndSettle();
-      expect(opened.toString(), 'https://accnomos.com/settings#plan-billing');
-    });
+    for (final (body, next) in [
+      (limitBody, 'You can buy 100 more documents or change plan at accnomos.com'),
+      (readOnlyBody, 'To choose a plan, go to accnomos.com'),
+    ]) {
+      testWidgets('Android: names the website in words, with no link (${body.substring(9, 18)})',
+          (tester) async {
+        await openDialog(tester, PlanLimitInfo.parse(402, body)!, hints: true);
+        expect(find.textContaining(next), findsOneWidget);
+        // Google Play allows no button that leads to a page where people can pay.
+        expect(find.descendant(
+                of: find.byType(AlertDialog),
+                matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)), findsOneWidget);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('plan-limit-dialog')), findsNothing);
+      });
+    }
 
     for (final body in [limitBody, readOnlyBody]) {
-      testWidgets('iOS: no link, no price, no "on the web" (${body.substring(9, 18)})',
+      testWidgets('iOS: no website and no price (${body.substring(9, 18)})',
           (tester) async {
-        await openDialog(tester, PlanLimitInfo.parse(402, body)!, links: false);
+        await openDialog(tester, PlanLimitInfo.parse(402, body)!, hints: false);
         expect(find.byKey(const Key('plan-limit-dialog')), findsOneWidget);
-        expect(find.byKey(const Key('plan-limit-open-web')), findsNothing);
+        expect(find.textContaining('accnomos.com'), findsNothing);
         expect(find.textContaining('web'), findsNothing);
         expect(find.textContaining('buy'), findsNothing);
         expect(find.textContaining('£'), findsNothing);
@@ -152,23 +145,23 @@ void main() {
       expect(PlanAccess.locked.value, isNull);
     });
 
-    testWidgets('the locked screen opens the web plan page on Android, and says no more on iOS', (tester) async {
+    testWidgets('the locked screen says where to pay on Android, with no link, and says no more on iOS',
+        (tester) async {
       final info = PlanLimitInfo.ofAccount(account(locked: true))!;
-      Uri? opened;
-      Widget screen(bool links) => MaterialApp(
-          home: LockedScreen(info: info, purchaseLinksAllowed: links, open: (u) async => opened = u));
+      Widget screen(bool hints) =>
+          MaterialApp(home: LockedScreen(info: info, purchaseHintsAllowed: hints));
       await tester.pumpWidget(screen(true));
       expect(find.text('Your account is locked'), findsOneWidget);
-      await tester.tap(find.text('Pay on the web'));
-      expect(opened.toString(), 'https://accnomos.com/settings#plan-billing');
+      expect(find.textContaining('To pay, go to accnomos.com'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
       await tester.pumpWidget(screen(false));
-      expect(find.byKey(const Key('locked-open-web')), findsNothing);
+      expect(find.textContaining('accnomos.com'), findsNothing);
       expect(find.textContaining('web'), findsNothing);
       expect(find.byKey(const Key('locked-check')), findsOneWidget);
     });
   });
 
-  test('Plan & billing is left out where the store allows no purchase links', () {
+  test('Plan & billing is left out where the store lets the app say nothing about it', () {
     expect(accountEntries(true).map((e) => e.title),
         ['Plan & billing', 'Help', 'Contact support', 'Report a problem']);
     expect(accountEntries(false).map((e) => e.title), ['Help', 'Contact support', 'Report a problem']);

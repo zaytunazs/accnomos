@@ -5,7 +5,7 @@ import '../services/auth.dart';
 import '../services/books.dart' show booksClient;
 import '../services/demo.dart';
 import '../services/navigation.dart';
-import '../services/plan_limit.dart' show planBillingUrl;
+import '../services/plan_limit.dart' show planBillingPlace;
 import '../widgets/web_only.dart' show webAppBase;
 import '../services/region.dart';
 import '../services/store_policy.dart';
@@ -46,15 +46,24 @@ class MoreEntry {
   final Widget? screen;
   final String? needs;
 
-  /// What the row does instead of opening a screen (Plan & billing opens the
-  /// web page in the browser; Report a problem opens its sheet).
+  /// What the row does instead of opening a screen (Plan & billing says
+  /// where to find it; Report a problem opens its sheet).
   final Future<void> Function(BuildContext context)? action;
 }
 
 Future<void> _openPlanBilling(BuildContext context) async {
-  // No buying in the app (Google Play billing fees): the plan is managed on the web.
-  await launchUrl(Uri.parse(planBillingUrl),
-      mode: LaunchMode.externalApplication);
+  // Words only: Google Play allows no link to a page where people can pay.
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const Key('plan-billing-dialog'),
+      title: const Text('Plan & billing'),
+      content: const Text('Your plan, usage and invoices are at $planBillingPlace.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK')),
+      ],
+    ),
+  );
 }
 
 Future<void> _openReport(BuildContext context) => showReportProblem(context);
@@ -70,15 +79,15 @@ Future<void> _openSupport(BuildContext context) =>
     launchUrl(Uri.parse(supportUrl), mode: LaunchMode.externalApplication);
 
 /// The last rows of every More, business and household books alike. Plan &
-/// billing opens the web, so it is left out where the store does not allow a
-/// purchase link ([StorePolicy.purchaseLinksAllowed]: iOS).
-List<MoreEntry> get _accountEntries => accountEntries(StorePolicy.purchaseLinksAllowed);
+/// billing names the website, so it is left out where the store does not allow
+/// that ([StorePolicy.purchaseHintsAllowed]: iOS).
+List<MoreEntry> get _accountEntries => accountEntries(StorePolicy.purchaseHintsAllowed);
 
-/// [_accountEntries] for a store that does, or does not, allow purchase links.
-List<MoreEntry> accountEntries(bool purchaseLinksAllowed) => [
-      if (purchaseLinksAllowed)
+/// [_accountEntries] for a store that does, or does not, let the app name the website.
+List<MoreEntry> accountEntries(bool purchaseHintsAllowed) => [
+      if (purchaseHintsAllowed)
         const MoreEntry(Icons.workspace_premium_outlined, 'Plan & billing',
-            'Your plan, usage and invoices, on the web', null,
+            'Where to find your plan, usage and invoices', null,
             action: _openPlanBilling),
       const MoreEntry(Icons.help_outline, 'Help',
           'Step-by-step guides, on the web', null,

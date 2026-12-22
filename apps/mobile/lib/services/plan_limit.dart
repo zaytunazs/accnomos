@@ -1,17 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../theme.dart';
-import '../widgets/web_only.dart' show webAppBase;
 import 'navigation.dart';
 import 'plan_access.dart';
 import 'store_policy.dart';
 
-/// The web's Settings › Plan & billing page. The app never sells anything
-/// itself (no Google Play billing): plans, cards and top-ups are managed there.
-const planBillingUrl = '$webAppBase/settings#plan-billing';
+/// Where plans, cards and top-ups are managed, in words and never as a link
+/// ([StorePolicy]).
+const planBillingPlace = 'accnomos.com, under Settings, Plan & billing';
 
 /// A refused request: HTTP 402 from the runtime
 /// (services/runtime/app/billing/service.py), top level or under `detail`:
@@ -128,12 +126,13 @@ class PlanLimitInfo {
           ? 'Your account is locked'
           : _why;
 
-  /// The button that opens the web's plan page.
-  String get webAction => !readOnly
-      ? 'Manage plan on the web'
+  /// Where to go next. Shown only where [StorePolicy.purchaseHintsAllowed].
+  String get webHint => !readOnly
+      ? 'You can buy 100 more documents or change plan at $planBillingPlace. '
+          'Usage resets on the 1st of each month.'
       : status == 'past_due'
-          ? 'Pay on the web'
-          : 'Choose a plan on the web';
+          ? 'To pay, go to $planBillingPlace.'
+          : 'To choose a plan, go to $planBillingPlace.';
 
   static const _months = [
     'January', 'February', 'March', 'April', 'May', 'June', 'July', //
@@ -142,7 +141,7 @@ class PlanLimitInfo {
 
   /// Friendly, never blaming. Never mentions
   /// buying or a website: [PlanLimitDialog] adds that only where
-  /// [StorePolicy.purchaseLinksAllowed].
+  /// [StorePolicy.purchaseHintsAllowed].
   String get sentence {
     if (readOnly) {
       if (locked) return '$_why, so your account is locked. Nothing has been deleted.';
@@ -193,27 +192,23 @@ class PlanLimit {
 }
 
 class PlanLimitDialog extends StatelessWidget {
-  const PlanLimitDialog(
-      {super.key, required this.info, this.open, this.purchaseLinksAllowed});
+  const PlanLimitDialog({super.key, required this.info, this.purchaseHintsAllowed});
 
   final PlanLimitInfo info;
 
-  /// Test seam for opening the web page.
-  final Future<void> Function(Uri uri)? open;
-
-  /// Test seam for [StorePolicy.purchaseLinksAllowed]. On iOS the dialog
-  /// says what happened and what still works, with no link, price or
-  /// "on the web" (App Store Review Guidelines 3.1.1 and 3.1.3).
-  final bool? purchaseLinksAllowed;
+  /// Test seam for [StorePolicy.purchaseHintsAllowed]. On iOS the dialog
+  /// says what happened and what still works, with no price or website
+  /// (App Store Review Guidelines 3.1.1 and 3.1.3).
+  final bool? purchaseHintsAllowed;
 
   @override
   Widget build(BuildContext context) {
-    final links = purchaseLinksAllowed ?? StorePolicy.purchaseLinksAllowed;
-    final String? where = !links
-        ? null
+    final hints = purchaseHintsAllowed ?? StorePolicy.purchaseHintsAllowed;
+    final String? next = hints
+        ? info.webHint
         : info.readOnly
-            ? '${info.webAction} to carry on adding and changing things.'
-            : 'You can buy 100 more documents or change plan on the web. Usage resets on the 1st of each month.';
+            ? null
+            : 'Usage resets on the 1st of each month.';
     return AlertDialog(
       key: const Key('plan-limit-dialog'),
       title: Text(info.title),
@@ -222,33 +217,17 @@ class PlanLimitDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(info.sentence),
-          if (!info.readOnly && !links) ...[
+          if (next != null) ...[
             const SizedBox(height: 8),
-            const Text('Usage resets on the 1st of each month.',
-                style: TextStyle(color: AccnomosColors.muted)),
-          ],
-          if (where != null) ...[
-            const SizedBox(height: 8),
-            Text(where, style: const TextStyle(color: AccnomosColors.muted)),
+            Text(next, style: const TextStyle(color: AccnomosColors.muted)),
           ],
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(links ? 'Not now' : 'OK'),
+          child: const Text('OK'),
         ),
-        if (links)
-          FilledButton(
-            key: const Key('plan-limit-open-web'),
-            onPressed: () async {
-              final uri = Uri.parse(planBillingUrl);
-              await (open ??
-                  (u) => launchUrl(u, mode: LaunchMode.externalApplication))(uri);
-              if (context.mounted) Navigator.of(context).pop();
-            },
-            child: Text(info.webAction),
-          ),
       ],
     );
   }

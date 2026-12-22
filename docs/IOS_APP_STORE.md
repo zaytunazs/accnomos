@@ -102,10 +102,9 @@ relay's own HTTPS URL, unchanged.
 
 **Today.** Accnomos has no published price, plan or subscription (the runtime's own knowledge base says so), and the
 app has no purchase, price or upgrade link. There is nothing for 3.1.1 to catch. No billing or pricing link exists in
-this branch, so nothing had to be hidden. `lib/services/store_policy.dart` adds `StorePolicy.purchaseLinksAllowed`
-(false on iOS) for the "Plan & billing" entry another branch adds: **on iOS that entry must show plan status only:
-no price, no button, no link, no "upgrade on our website" wording.** Merge note for that branch:
-`if (StorePolicy.purchaseLinksAllowed) …link… else …status text…`.
+this branch, so nothing had to be hidden. `lib/services/store_policy.dart` has `StorePolicy.purchaseHintsAllowed`
+(false on iOS): where it is false the app shows what happened to the plan only: **no price, no button, no link, no
+"upgrade on our website" wording.** Android may name the website in words, but doesn't link to the plan page either.
 
 **What the guidelines say** ([App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/),
 read 11 Nov 2026):

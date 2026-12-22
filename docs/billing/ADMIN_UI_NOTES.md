@@ -18,8 +18,8 @@ So a key renamed on either side fails CI. The readers (`admin.ts`) still never t
    (the middleware) or under FastAPI's `detail`. The web (`lib/plan-limit.ts`, `PlanLimitDialog`) and Android
    (`lib/services/plan_limit.dart`) show one dialog for both: a plan limit offers a top-up (documents only) or an
    upgrade; read-only says the trial ended / the plan was cancelled, that everything can still be viewed and exported,
-   and links to choose a plan. **iOS** shows the same words with no link, price or "on the web"
-   (`StorePolicy.purchaseLinksAllowed`, which also hides More › Plan & billing).
+   and where to choose a plan. **Android** names accnomos.com with no link; **iOS** doesn't name it or a price
+   (`StorePolicy.purchaseHintsAllowed`, which also hides More › Plan & billing).
 2. **`GET /account`** without billing on the runtime is `{configured: false, detail}`: Settings › Plan & billing shows
    only that sentence (no plans, meters or buttons), and Privacy keeps the analytics choice on the device only.
    Configured, it also carries `read_only`, `current_period_end`, `cancel_at_period_end`, `has_payment_account`
@@ -75,6 +75,6 @@ enforced and the report-only policy), for example `https://o0000000.ingest.de.se
 
 ## Android
 
-More has "Plan & billing" (opens `https://accnomos.com/settings#plan-billing` in the browser: nothing is sold in the app;
+More has "Plan & billing" (says in words where to find it on the web: nothing is sold in the app, and Google Play allows no link;
 not shown on iOS) and "Report a problem" (`POST /bug-reports`, `app: "android"`, no screenshot). A 402 `plan_limit` or
 `read_only` from any call opens the dialog described above.

@@ -1,5 +1,17 @@
 # Release notes — Accnomos mobile
 
+## 0.3.24 (29): reminders when a payment is missed
+
+Play "What's new" (about 390 characters):
+
+> If a payment doesn't go through or your trial ends, the app now tells you when you open it. Your books stay viewable
+> for 30 days before the account locks, and nothing is deleted. The VAT screen shows clearly that filing to HMRC from
+> Accnomos is off until HMRC approves it; you can still download your return on the web for your bridging software.
+
+- Plan messages name accnomos.com in words. There is no button or link to the plan page, because Google Play's
+  payments policy doesn't allow one without its external-links programme (`lib/services/store_policy.dart`).
+- Replaces 0.3.23 (28), which was never uploaded.
+
 ## 0.3.23 (28): filing to HMRC switched off until HMRC approves it
 
 Play "What's new" (about 260 characters):
