@@ -161,37 +161,45 @@ Customers pay for their Accnomos plan through the business's own Stripe and PayP
 `PAYMENTS_PROVIDER` is set; keys go only into the server's `.env`, never into chat, email or the repository. The accounts
 registry (Supabase) must be on first: without it there are no plans to sell.
 
-**Stripe** (dashboard in live mode)
+The live keys have their own settings, `PLANS_STRIPE_SECRET_KEY` and `PLANS_PAYPAL_CLIENT_ID`, `PLANS_PAYPAL_CLIENT_SECRET`,
+`PLANS_PAYPAL_BASE=https://api-m.paypal.com`, read only with `PAYMENTS_LIVE=1`. The shared `STRIPE_SECRET_KEY` and `PAYPAL_...`
+settings keep their test values: the demo's invoice links use them and refuse live keys (`PAYPAL_DIRECT=1`).
 
-1. Activate the account. Under Settings, Tax: turn on Stripe Tax, check the head office address, choose the default tax
-   code for the product, and add the UK VAT registration. Without the registration Stripe adds no VAT
+**What the owner does**
+
+1. Stripe, live mode: activate the account. Under Settings, Tax: turn on Stripe Tax, check the head office address, choose
+   the preset tax code, and add the UK VAT registration. Without the registration Stripe adds no VAT
    (https://docs.stripe.com/tax/set-up).
-2. Developers, API keys: create a secret key for this server and put it in `STRIPE_SECRET_KEY`. A restricted key
-   (`rk_live_`) needs write access to Customers, Checkout Sessions, Customer portal, Coupons, Products, Prices and
-   Subscriptions, and read access to Invoices.
-3. Webhooks: add `https://api.accnomos.com/billing/stripe/webhook` with `checkout.session.completed`,
-   `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed` and `invoice.payment_failed`. Put its
-   signing secret in `STRIPE_WEBHOOK_SECRET`.
-4. Settings, Billing, Customer portal: save the settings, with switching plans and cancelling at the end of the period
-   allowed.
-5. Once the server is running with these: Admin, Plans, "Sync prices to Stripe" makes the prices.
+2. Stripe, API keys: create a secret key. A restricted key (`rk_live_`) needs write access to Customers, Checkout Sessions,
+   Customer portal, Coupons, Products, Prices, Subscriptions and Webhook Endpoints, and read access to Invoices.
+3. PayPal, with a verified business account (https://developer.paypal.com/api/rest/production): Apps & Credentials, Live,
+   create an app with Subscriptions on.
+4. Save the keys in the server's `.env` with `set-payments.ps1` (kept with the server kit, not in this repository). It
+   checks each with Stripe or PayPal first.
 
-**PayPal** (a verified business account, https://developer.paypal.com/api/rest/production)
+PayPal can come through Stripe instead: turn it on in Stripe's payment method settings with recurring payments enabled
+(https://docs.stripe.com/payments/paypal/activate), skip step 3 and use `stripe` alone below and in `PAYMENTS_PROVIDER`. Stripe's
+checkout page then offers card and PayPal, and discount codes work with both. Stripe charges 0.2% + 10p a payment on top of
+PayPal's own fee (https://stripe.com/gb/pricing/local-payment-methods, 21 Dec 2026).
 
-1. Apps & Credentials, Live: create an app with Subscriptions on. Set `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and
-   `PAYPAL_BASE=https://api-m.paypal.com`.
-2. In that app add the webhook `https://api.accnomos.com/billing/paypal/webhook` with the events in `.env.example`, and
-   set `PAYPAL_WEBHOOK_ID`.
-3. Run `uv run python tools/paypal_billing_setup.py --live` with those settings; put the printed `PAYPAL_PRODUCT_ID` and
-   `PAYPAL_PLAN_*` lines in `.env`. It creates the plans and takes no money.
+**What the setup script does.** On the server, in the folder with `.env`:
+
+    uv run --env-file .env python tools/plan_payments_setup.py stripe paypal --write .env [--live]
+
+It makes the Stripe prices, webhook and customer portal settings, and PayPal's product, plans and webhook, then saves the ids and
+the webhook secret in `.env`. It takes no money and turns nothing on. Without `--live` it uses the test keys. `.env` holds
+one mode's ids at a time, so run it again when changing between test and live (going back to one already set up, add
+`--new-webhook`).
 
 **Switch on.** Try the whole path with test keys and the PayPal sandbox first (nothing has reached either from this code
-yet: docs/HONESTY.md). Then set `PAYMENTS_LIVE=1` and `PAYMENTS_PROVIDER=stripe,paypal`, restart the runtime, and set the
-GitHub repository variable `PAYMENTS_PROVIDER` to the same list so the pricing and privacy pages name both. Buy one plan
-with each, check the account shows it, cancel and refund. `PAYMENTS_LIVE=1` also allows live accounts for invoice payment
-links (3a). A price changed in Admin, Plans moves Stripe only: run the PayPal
-script again and replace the `PAYPAL_PLAN_*` ids too. VAT is added on top of the plan prices by both (PayPal: `PAYPAL_VAT_PERCENT`, 20): right only while the
-business is VAT registered.
+yet: docs/HONESTY.md), with an account made for the trial: its Stripe customer exists only in test mode. Then run the script with
+`--live`, set `PAYMENTS_LIVE=1` and `PAYMENTS_PROVIDER=stripe,paypal`, recreate the runtime container, and set the GitHub
+repository variable `PAYMENTS_PROVIDER` to the same list so the pricing and privacy pages name both. Buy one plan with each,
+check the account shows it, cancel and refund. `PAYMENTS_LIVE=1` also allows live accounts for invoice payment links (3a).
+
+After changing a price in Admin, Plans, run the script again with `--live --new-plans`: Admin moves only Stripe's price, not
+PayPal's plans or the portal's list. VAT is added on top of the plan prices by both (PayPal: `PAYPAL_VAT_PERCENT`, 20): right only
+while the business is VAT registered.
 
 ## 4. What must NOT change
 

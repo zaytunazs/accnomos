@@ -10,6 +10,10 @@ No SDK: each call is the documented form-encoded request, so the tests can check
     with `customer_update[address]=auto` (Stripe Tax needs the customer's address), `tax_id_collection[enabled]`;
     `mode=payment` for the one-off top-up with `price_data` and `tax_behavior=exclusive`.
   * Customer Portal (https://docs.stripe.com/api/customer_portal/sessions/create): `customer`, `return_url`.
+  * Portal settings (https://docs.stripe.com/api/customer_portal/configurations/create): `features[...]`; plans can be
+    switched and a subscription cancelled at the end of its period.
+  * Webhook endpoints (https://docs.stripe.com/api/webhook_endpoints/create): `url`, `enabled_events[]`; only the
+    answer to creating one has its `secret`.
   * Coupons (https://docs.stripe.com/api/coupons/create): `percent_off` or `amount_off`+`currency`, `duration`
     once|repeating (`duration_in_months`).
   * Products and prices (https://docs.stripe.com/api/prices/create): `recurring[interval]`, `tax_behavior=exclusive`
@@ -36,6 +40,18 @@ TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 TRANSPORT: httpx.AsyncBaseTransport | None = None  # tests: answer instead of api.stripe.com
 API = "https://api.stripe.com"
 TOLERANCE_S = 300
+WEBHOOK_EVENTS = (  # what app/billing/webhooks.py handles, and two more
+    "checkout.session.completed",
+    "customer.subscription.created",
+    "customer.subscription.updated",
+    "customer.subscription.deleted",
+    "customer.subscription.paused",
+    "customer.subscription.resumed",
+    "invoice.payment_failed",
+    # registered now for the accountants' commission, ignored until something handles them
+    "invoice.paid",
+    "charge.refunded",
+)
 
 
 class StripeError(RuntimeError):
@@ -53,6 +69,7 @@ class StripeSettings:
     secret_key: str
     webhook_secret: str
     return_url: str
+    portal_config: str = ""  # bpc_…: which Customer Portal settings to use; empty = the account's default
 
     @property
     def configured(self) -> bool:
@@ -60,11 +77,14 @@ class StripeSettings:
 
 
 def settings() -> StripeSettings:
+    from app.billing import payments
+
     web = (os.getenv("ACCNOMOS_WEB_URL") or "http://localhost:3000").rstrip("/")
     return StripeSettings(
-        secret_key=os.getenv("STRIPE_SECRET_KEY", "").strip(),
+        secret_key=payments.plan_keys("stripe")["STRIPE_SECRET_KEY"],
         webhook_secret=os.getenv("STRIPE_WEBHOOK_SECRET", "").strip(),
         return_url=(os.getenv("BILLING_RETURN_URL") or f"{web}/settings/billing").strip(),
+        portal_config=os.getenv("STRIPE_PORTAL_CONFIG", "").strip(),
     )
 
 
@@ -227,9 +247,10 @@ class StripeBilling:
         return await self._call("POST", "/v1/checkout/sessions", data)
 
     async def portal(self, customer: str) -> dict[str, Any]:
-        return await self._call(
-            "POST", "/v1/billing_portal/sessions", [("customer", customer), ("return_url", self.cfg.return_url)]
-        )
+        data = [("customer", customer), ("return_url", self.cfg.return_url)]
+        if self.cfg.portal_config:
+            data.append(("configuration", self.cfg.portal_config))
+        return await self._call("POST", "/v1/billing_portal/sessions", data)
 
     async def create_coupon(self, *, code: str, kind: str, value: int, duration_months: int | None) -> str:
         data = [("name", code), ("metadata[promo_code]", code)]
@@ -271,6 +292,53 @@ class StripeBilling:
     async def retrieve_price(self, price: str) -> dict[str, Any]:
         return await self._call("GET", f"/v1/prices/{price}")
 
+    async def existing_price(self, price: str) -> dict[str, Any] | None:
+        """The price, or None when this account does not have it: a test price seen with the live key, or the other
+        way round, is a 404."""
+        try:
+            return await self.retrieve_price(price)
+        except StripeError as exc:
+            if exc.status == 404:
+                return None
+            raise
+
+    # ---- one-off setup (tools/plan_payments_setup.py) ------------------------------------------------------------
+
+    async def webhook_endpoint(self, url: str) -> str | None:
+        """The id of this account's endpoint for `url`, if it has one."""
+        out = await self._call("GET", "/v1/webhook_endpoints", params=[("limit", "100")])
+        return next((str(e["id"]) for e in out.get("data", []) if e.get("url") == url), None)
+
+    async def create_webhook_endpoint(self, url: str) -> str:
+        """Creates the endpoint and returns its signing secret, which Stripe's API gives only now."""
+        data = [("url", url), ("description", "Accnomos plans"), *(("enabled_events[]", e) for e in WEBHOOK_EVENTS)]
+        return str((await self._call("POST", "/v1/webhook_endpoints", data))["secret"])
+
+    async def delete_webhook_endpoint(self, endpoint: str) -> None:
+        await self._call("DELETE", f"/v1/webhook_endpoints/{endpoint}")
+
+    async def save_portal(self, prices: dict[str, list[str]], existing: str = "") -> str:
+        """The Customer Portal settings: cards, details and VAT number, invoices, cancelling at the end of the period
+        and switching between `prices` (product id -> its price ids). Updates `existing` or makes a new one."""
+        up, cancel = "features[subscription_update]", "features[subscription_cancel]"
+        data = [
+            ("default_return_url", self.cfg.return_url),
+            ("features[payment_method_update][enabled]", "true"),
+            ("features[invoice_history][enabled]", "true"),
+            ("features[customer_update][enabled]", "true"),
+            *(("features[customer_update][allowed_updates][]", v) for v in ("name", "email", "address", "tax_id")),
+            (f"{cancel}[enabled]", "true"),
+            (f"{cancel}[mode]", "at_period_end"),
+            (f"{up}[enabled]", "true"),
+            (f"{up}[default_allowed_updates][]", "price"),
+            (f"{up}[proration_behavior]", "create_prorations"),
+        ]
+        for i, (product, ids) in enumerate(prices.items()):
+            data.append((f"{up}[products][{i}][product]", product))
+            data += [(f"{up}[products][{i}][prices][]", price) for price in ids]
+        path = "/v1/billing_portal/configurations" + (f"/{existing}" if existing else "")
+        return str((await self._call("POST", path, data))["id"])
+
     async def subscription(self, sub_id: str) -> dict[str, Any]:
         return await self._call("GET", f"/v1/subscriptions/{sub_id}")
 
@@ -288,7 +356,9 @@ class StripeBilling:
 
 
 def live_refused(cfg: StripeSettings) -> bool:
-    return cfg.secret_key.startswith(("sk_live_", "rk_live_")) and os.getenv("PAYMENTS_LIVE", "").strip() != "1"
+    from app.billing import payments
+
+    return cfg.secret_key.startswith(("sk_live_", "rk_live_")) and not payments.live()
 
 
 def client() -> StripeBilling | None:

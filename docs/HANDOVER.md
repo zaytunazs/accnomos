@@ -70,10 +70,9 @@ The hackathon is finished (submitted 4 Nov). This handover is for the next sessi
     docs/HONESTY.md, "PayPal as the payment handler".
 - **To switch it on (sandbox):**
   1. With the sandbox REST app's id and secret in the env (clipboard script on the Spark, never in chat), run
-     `uv run python tools/paypal_billing_setup.py`; put the printed `PAYPAL_PRODUCT_ID` / `PAYPAL_PLAN_*` lines in the
-     Spark `.env` (ids, not secrets).
-  2. In the PayPal developer dashboard add a webhook for `https://api.accnomos.com/billing/paypal/webhook` with the
-     events above; set `PAYPAL_WEBHOOK_ID`.
+     `tools/plan_payments_setup.py` (docs/PRODUCTION.md 3c): it makes the plans and the webhook and saves their ids in
+     the Spark `.env`.
+  2. Check that `PAYPAL_PRODUCT_ID`, `PAYPAL_PLAN_*` and `PAYPAL_WEBHOOK_ID` are there.
   3. Set `PAYMENTS_PROVIDER=paypal` on the runtime and `NEXT_PUBLIC_PAYMENTS_PROVIDER=paypal` in the web build.
   4. Subscribe with a sandbox personal account; check `/account` shows `active` (or `trialing` with the deferred
      start), then try change plan, cancel and a top-up. Record what differed from the fakes in HONESTY.md.

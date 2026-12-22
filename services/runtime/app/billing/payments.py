@@ -33,6 +33,20 @@ def providers() -> tuple[Paid, ...]:
     return tuple(p for p in dict.fromkeys(names) if p in PAID)  # type: ignore[misc]
 
 
+def live() -> bool:
+    return os.getenv("PAYMENTS_LIVE", "").strip() == "1"
+
+
+def plan_keys(provider: Paid) -> dict[str, str]:
+    """The credentials for plan payments. With `PAYMENTS_LIVE=1` a provider's own `PLANS_...` settings are used when
+    they are there, all of them together, so the business's live keys never mix with the shared `STRIPE_SECRET_KEY` /
+    `PAYPAL_CLIENT_ID` pair, which stays a test one for the demo's invoice links (`PAYPAL_DIRECT=1` refuses live
+    keys). Without it, or without them, the shared settings."""
+    names = {"stripe": ("STRIPE_SECRET_KEY",), "paypal": ("PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_BASE")}
+    own = live() and bool(os.getenv(f"PLANS_{names[provider][0]}", "").strip())
+    return {name: os.getenv(f"PLANS_{name}" if own else name, "").strip() for name in names[provider]}
+
+
 def taking_payments() -> bool:
     return bool(providers())
 

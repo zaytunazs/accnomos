@@ -13,11 +13,13 @@ from urllib.parse import parse_qsl
 import httpx
 
 CALLS: list[tuple[str, str, dict[str, str]]] = []
+STATE: dict[str, Any] = {"webhooks": [], "prices": {}}  # the webhook endpoints, and each price's product
 _ids = itertools.count(1)
 
 
 def reset() -> None:
     CALLS.clear()
+    STATE.update(webhooks=[], prices={})
 
 
 def _form(request: httpx.Request) -> dict[str, str]:
@@ -43,8 +45,23 @@ def handle(request: httpx.Request) -> httpx.Response:
         out = {"id": f"prod_fake{n}"}
     elif path == "/v1/prices" and method == "POST":
         out = {"id": f"price_fake{n}", "product": form.get("product")}
+        STATE["prices"][out["id"]] = out["product"]
+    elif path == "/v1/prices/price_other_mode" and method == "GET":  # made with the other key: not in this account
+        return httpx.Response(404, json={"error": {"code": "resource_missing", "message": "No such price"}})
+    elif path == "/v1/webhook_endpoints" and method == "GET":
+        out = {"data": STATE["webhooks"], "has_more": False}
+    elif path == "/v1/webhook_endpoints" and method == "POST":
+        out = {"id": f"we_fake{n}", "url": form.get("url")}
+        STATE["webhooks"].append(dict(out))
+        out["secret"] = f"whsec_fake{n}"
+    elif path.startswith("/v1/webhook_endpoints/") and method == "DELETE":
+        STATE["webhooks"] = [w for w in STATE["webhooks"] if w["id"] != path.rsplit("/", 1)[-1]]
+        out = {"deleted": True}
+    elif path.startswith("/v1/billing_portal/configurations") and method == "POST":
+        out = {"id": path.split("/")[4] if path.count("/") == 4 else f"bpc_fake{n}"}
     elif path.startswith("/v1/prices/") and method == "GET":
-        out = {"id": path.rsplit("/", 1)[-1], "product": "prod_fake0"}
+        price = path.rsplit("/", 1)[-1]
+        out = {"id": price, "product": STATE["prices"].get(price, "prod_fake0")}
     elif path.startswith("/v1/subscriptions/"):
         out = {
             "id": path.rsplit("/", 1)[-1],
@@ -84,13 +101,15 @@ PAYPAL_STATE: dict[str, Any] = {
     "verify": "SUCCESS",  # what verify-webhook-signature answers
     "subscriptions": {},  # id -> the subscription as GET answers it
     "captured": set(),  # order ids already captured
+    "plans": set(),  # plan ids made here
+    "webhooks": [],
 }
 _pp_ids = itertools.count(1)
 
 
 def paypal_reset() -> None:
     PAYPAL_CALLS.clear()
-    PAYPAL_STATE.update(verify="SUCCESS", subscriptions={}, captured=set())
+    PAYPAL_STATE.update(verify="SUCCESS", subscriptions={}, captured=set(), plans=set(), webhooks=[])
 
 
 def _json(request: httpx.Request) -> Any:
@@ -116,7 +135,19 @@ def paypal_handle(request: httpx.Request) -> httpx.Response:
     if path == "/v1/catalogs/products" and method == "POST":
         return httpx.Response(201, json={"id": f"PROD-FAKE{n}", "name": body.get("name")})
     if path == "/v1/billing/plans" and method == "POST":
+        PAYPAL_STATE["plans"].add(f"P-FAKE{n}")
         return httpx.Response(201, json={"id": f"P-FAKE{n}", "status": body.get("status"), "name": body.get("name")})
+    if path.startswith("/v1/billing/plans/") and method == "GET":
+        plan = path.rsplit("/", 1)[-1]
+        if plan not in PAYPAL_STATE["plans"]:
+            return httpx.Response(404, json={"name": "RESOURCE_NOT_FOUND", "message": "no such plan"})
+        return httpx.Response(200, json={"id": plan, "status": "ACTIVE"})
+    if path == "/v1/notifications/webhooks" and method == "GET":
+        return httpx.Response(200, json={"webhooks": PAYPAL_STATE["webhooks"]})
+    if path == "/v1/notifications/webhooks" and method == "POST":
+        hook = {"id": f"WH-FAKE{n}", **body}
+        PAYPAL_STATE["webhooks"].append(hook)
+        return httpx.Response(201, json=hook)
     if path == "/v1/billing/subscriptions" and method == "POST":
         sid = f"I-FAKE{n}"
         sub = {
