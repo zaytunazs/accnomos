@@ -134,13 +134,13 @@ def test_stub_run_writes_report_without_keys(gold: Path, tmp_path: Path):
     assert whisper["numbers_accuracy_pct"] == 100.0  # the figures are all there
     assert whisper["amounts_accuracy_pct"] == 0.0  # but "450" without "pounds" is not an amount
     report = (out / "report.md").read_text(encoding="utf-8")
-    assert "muse" in report.lower() and "whisper" in report.lower()
+    assert all(f"| {H.stt_mod.LABELS[n]} |" in report for n in ("muse", "whisper"))
     every = report + (out / "results.jsonl").read_text(encoding="utf-8")
     assert "stub-key" not in every
 
 
 def test_dry_run_and_nothing_configured(gold: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture):
-    for k in ("META_API_KEY", "SPARK_WHISPER_URL", "AI_PROVIDERS"):
+    for k in ("META_API_KEY", "SPARK_WHISPER_URL", "STT_BASE", "AI_PROVIDERS"):
         monkeypatch.delenv(k, raising=False)
     assert H.main(["--dry-run"]) == 0
     assert "not configured: ['muse', 'whisper']" in capsys.readouterr().out

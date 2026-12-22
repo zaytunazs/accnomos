@@ -1,6 +1,6 @@
-// Pre-launch wording that the submission build (NEXT_PUBLIC_SUBMISSION_MODE unset or "1") must not show anywhere:
-// "Early access / testers", "coming soon", "beta", "launching", a launch date, the early-adopter list.
-// Shared by e2e/submission-mode.spec.ts (every rendered page) and, run as a script, CI's check of the production
+// Wording that makes the product look unfinished and must not show anywhere: "coming soon", "beta", "launching",
+// "early access", a launch date, and the hackathons it was first built for.
+// Shared by e2e/public-wording.spec.ts (every rendered page) and, run as a script, CI's check of the production
 // export, where the words must not be in any file at all (HTML, RSC payloads, JS chunks).
 // Usage: node scripts/prelaunch-words.mjs [outDir]   (exits 1 and lists each hit)
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -14,20 +14,22 @@ export const PRELAUNCH_WORDS = [
   /early[ -]?adopter/i,
   /early list/i,
   /\btesters\b/i,
+  /hackathon/i,
+  /\bfor judges\b/i,
 ];
 
 /**
- * Rendered pages only (e2e/submission-mode.spec.ts): also nothing promised for later. Not used on the export's JS
+ * Rendered pages only (e2e/public-wording.spec.ts): also nothing promised for later. Not used on the export's JS
  * chunks, where library code may say "soon" in its own messages.
  */
 export const NOT_YET_WORDS = [/\bsoon\b/i, /coming next/i, /not yet available/i];
 
 /**
- * Model, tool, engine, host, vendor and hardware names that no public or judge-facing page may show (owner's rules,
+ * Model, tool, engine, host, vendor and hardware names that no public page may show (owner's rules,
  * 29 Oct, 4 Nov and 11 Nov 2026): models are named by what they are ("the hosted model", "the local open-weights
  * model", "a speech-to-text model"), never by vendor or product name. Anthropic is allowed since 11 Nov 2026: the
  * server's backup AI provider, which the privacy page names as a processor; its model names are not. Checked on every
- * rendered page by e2e/submission-mode.spec.ts only, not on the export's files: the JS keeps internal provider and
+ * rendered page by e2e/public-wording.spec.ts only, not on the export's files: the JS keeps internal provider and
  * model ids (the runtime's chain names) to map them to neutral labels.
  */
 export const THIRD_PARTY_NAMES = [
@@ -94,6 +96,6 @@ if (/prelaunch-words\.mjs$/.test(process.argv[1] ?? "")) {
       bad++;
     }
   }
-  console.log(`${all.length} files checked, ${bad} pre-launch phrase(s) found`);
+  console.log(`${all.length} files checked, ${bad} phrase(s) found`);
   process.exit(bad ? 1 : 0);
 }

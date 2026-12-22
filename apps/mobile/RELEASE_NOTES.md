@@ -1,5 +1,15 @@
 # Release notes — Accnomos mobile
 
+## 0.3.23 (28): filing to HMRC switched off until HMRC approves it
+
+Play "What's new" (about 260 characters):
+
+> The VAT screen now shows clearly that filing to HMRC from Accnomos is off until HMRC approves it. Your VAT return is
+> still worked out from your approved entries, and you can download it on the web for your bridging software. Clearer
+> wording in the demo.
+
+- The sandbox filing flow is only in builds made with `--dart-define=HMRC_SANDBOX=1`.
+
 ## 0.3.22 (27): clean links in answers
 
 - Ask answers show a link such as "Sync PayPal" as plain words instead of the raw link text.

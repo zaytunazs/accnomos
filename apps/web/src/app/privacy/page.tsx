@@ -1,11 +1,11 @@
-import { BUILD_PAYMENTS_PROVIDER, PROVIDER_NAME, STRIPE_VISIBLE } from "@/lib/payments";
+import { BUILD_PAYMENTS_PROVIDERS, STRIPE_VISIBLE, providerNames } from "@/lib/payments";
 
 export const metadata = { title: "Privacy policy — Accnomos" };
 
 /** Who takes payment for plans in this build (lib/payments.ts): named only when one does. */
-const PAYMENTS = PROVIDER_NAME[BUILD_PAYMENTS_PROVIDER];
+const PAYMENTS = providerNames(BUILD_PAYMENTS_PROVIDERS);
 
-const UPDATED = "11 November 2026";
+const UPDATED = "22 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -20,15 +20,15 @@ export default function PrivacyPage() {
           <strong>your own Google Drive</strong> if you sign in with Google. We keep a small{" "}
           <a className="font-semibold text-teal underline" href="#account-registry">account registry</a> (who you are, your plan and how much you
           have used it) but we do not store your receipts, invoices, ledger, bank lines or VAT figures on our servers. Unless you choose otherwise, the AI that
-          reads your documents runs <strong>on our own server</strong>. Only if it cannot answer does the document go to
+          reads your documents runs <strong>on our own server</strong>. Only if it cannot answer, or cannot read a document clearly, does the document go to
           our backup AI provider, <strong>Anthropic</strong> (in the United States), under its commercial terms, which
-          do not allow it to train models on your content. Since 11 November 2026 our server sends no documents to
+          do not allow it to train models on your content. If neither can answer, it goes to a second backup,{" "}
+          <strong>Google</strong>, whose paid AI service does not use it to improve Google&apos;s products. Since 11 November 2026 our server sends no documents to
           the hosted model&apos;s provider. You can instead run the AI on a machine you control or use your own API key
           (see <a className="font-semibold text-teal underline" href="#ai-documents">where your documents go</a>).
-          {/* The "Join the waiting list" list (components/sign-up/JoinForm.tsx; the pre-launch build's EarlyAccessForm). */}
-          {" "}The one exception is the{" "}
-          <a className="font-semibold text-teal underline" href="#sign-up">waiting list</a>, which holds only what
-          you type into it if you choose to sign up.
+          {" "}We also still hold the{" "}
+          <a className="font-semibold text-teal underline" href="#sign-up">waiting list</a> some people joined before
+          Accnomos opened, which is now closed.
         </p>
       </section>
 
@@ -42,7 +42,7 @@ export default function PrivacyPage() {
           <li><strong>Gmail, Google Calendar and Google Contacts (Google sign-in):</strong> Google asks for these at sign-in, all at once (see the table below). Gmail is read to find bills and receipts and the people who email you; Accnomos writes a draft or sends an email only when you have seen it and confirmed it. Calendar events are read to plan your day, and Accnomos writes only the events you approve. Contacts are read so you can tick which to add to your books; nothing is written back.</li>
           <li><strong>Camera / photos (Android):</strong> only when you choose to capture or pick a receipt; the image is uploaded to your books inbox (OneDrive or Google Drive).</li>
           <li><strong>Your AI connection (optional):</strong> by default none: our server&apos;s own AI chain is used (see below). If you choose it, either the address of a model running on your own hardware, or an API key for the hosted model that you paste in. The key is stored on your device and sent only to our stateless runtime over HTTPS to make the request on your behalf; it is never logged or stored server-side.</li>
-          <li><strong>HMRC (sandbox; filing to HMRC from Accnomos is planned):</strong> if you connect HMRC, the OAuth tokens stay in your browser session. Our relay holds only the HMRC application secret and forwards requests; it stores nothing about you. HMRC requires fraud-prevention headers (device, screen size, time zone, IP address) which the relay forwards with each request.</li>
+          <li><strong>HMRC:</strong> Accnomos does not connect to your HMRC account. VAT and Income Tax figures are files you download and file yourself. A VAT number or company you look up is checked with HMRC or Companies House through our server, which keeps nothing about the look-up.</li>
         </ul>
       </section>
 
@@ -54,7 +54,8 @@ export default function PrivacyPage() {
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li><strong>Default (you have made no AI choice):</strong> the AI on <strong>our own server</strong> reads it. We do not keep the request.</li>
-          <li><strong>Backup, only when our server cannot answer:</strong> if our own server is down, too busy or cannot give a usable reading, the same document or question is sent to <strong>Anthropic</strong> (Anthropic PBC, United States) through its API, under Anthropic&apos;s <a className="font-semibold text-teal underline" href="https://www.anthropic.com/legal/commercial-terms">Commercial Terms</a>, which say it may not train models on the content it receives, and its Data Processing Addendum. Anthropic deletes API inputs and outputs within 30 days unless it must keep them longer to enforce its usage policy or by law (<a className="font-semibold text-teal underline" href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">Anthropic&apos;s retention note</a>); we do not have a zero-retention arrangement with it.</li>
+          <li><strong>Backup, when our server cannot answer or cannot read a document clearly:</strong> if our own server is down or too busy, the same document or question is sent to a backup. A document is also sent for a second look while our server is working normally, when its reading does not hold together: for example, totals that do not add up, or a date or VAT number it cannot make out. The backup is <strong>Anthropic</strong> (Anthropic PBC, United States) through its API, under Anthropic&apos;s <a className="font-semibold text-teal underline" href="https://www.anthropic.com/legal/commercial-terms">Commercial Terms</a>, which say it may not train models on the content it receives, and its Data Processing Addendum. Anthropic deletes API inputs and outputs within 30 days unless it must keep them longer to enforce its usage policy or by law (<a className="font-semibold text-teal underline" href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">Anthropic&apos;s retention note</a>); we do not have a zero-retention arrangement with it.</li>
+          <li><strong>Second backup, only when neither our server nor Anthropic can answer:</strong> the same document or question is sent to <strong>Google</strong> through its paid AI service. Under Google&apos;s <a className="font-semibold text-teal underline" href="https://ai.google.dev/gemini-api/terms">terms for that service</a> it does not use what we send, or the answers, to improve its products, and it handles them under its data processing addendum. It logs them for a limited period to detect misuse and to meet legal duties, and may store them briefly in any country where Google or its agents have facilities. This is separate from signing in with Google.</li>
           <li><strong>The hosted model&apos;s provider:</strong> since 11 November 2026 our server sends no documents, questions or recordings to the hosted model&apos;s provider. Before that date our live server used the hosted model&apos;s API in a mode in which the provider may use the content to improve its models; the demo used only fictional sample data.</li>
           <li><strong>Local mode (your choice):</strong> the document goes to the model address you give, on hardware you control, and to nobody else. Spoken questions are transcribed on our own server.</li>
           <li><strong>Your own key (your choice):</strong> the document goes to the hosted model&apos;s API under your key, in standard mode, subject to that provider&apos;s terms for your key. It does not use the server owner&apos;s key.</li>
@@ -155,9 +156,11 @@ export default function PrivacyPage() {
         {PAYMENTS && (
           <p>
             <strong>Payments for your Accnomos plan are taken by {PAYMENTS}</strong>
-            {BUILD_PAYMENTS_PROVIDER === "paypal"
-              ? ` (PayPal Subscriptions: you approve the subscription at PayPal, and PayPal takes each payment). PayPal holds your payment method and payment history; we never see your card or your PayPal login. PayPal tells us whether the subscription is active and when a payment is made or fails, and we keep a copy of that status in the registry. PayPal's own privacy statement covers what PayPal does with your details.`
-              : ` (checkout, billing and the customer portal). ${PAYMENTS} holds your card and payment history; we never see or store a card number. ${PAYMENTS} tells us your plan and payment status, and we keep a copy of that status in the registry.`}
+            {BUILD_PAYMENTS_PROVIDERS.length > 1 && ", whichever you choose when you pay"}
+            .{BUILD_PAYMENTS_PROVIDERS.includes("paypal") &&
+              ` With PayPal, you approve the subscription there and PayPal takes each payment. PayPal holds your payment method and payment history; we never see your card or your PayPal login. PayPal tells us whether the subscription is active and when a payment is made or fails, and we keep a copy of that status in the registry. PayPal's own privacy statement covers what PayPal does with your details.`}
+            {BUILD_PAYMENTS_PROVIDERS.includes("stripe") &&
+              ` With Stripe, you pay by card on Stripe's own checkout page. Stripe holds your card and payment history; we never see or store a card number. Stripe tells us your plan and payment status, and we keep a copy of that status in the registry.`}
           </p>
         )}
         <p>
@@ -185,31 +188,31 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-bold">What we keep</h2>
         <p>
           Nothing from your books, only the account registry above. The runtime and relay are stateless: requests are processed in memory and discarded. Standard web-server access logs (IP address, path, time) are kept for up to 30 days for security.
-          {" "}If you join the waiting list, we keep what you typed into that form, as described next.
+          {" "}If you joined the waiting list, we also hold what you typed into that form, as described next.
         </p>
       </section>
 
       <section id="sign-up" className="mt-8 scroll-mt-6 space-y-3 text-[15px] leading-relaxed">
         <h2 className="text-xl font-bold">The waiting list</h2>
         <p>
-          You can leave your email on our website to join the Accnomos waiting list. Signing up is optional
-          and has nothing to do with using the app.
+          Before Accnomos opened, people could leave their email on our website to join a waiting list. The list is
+          closed and nobody can be added to it. If you are on it, this is what we hold and why.
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li><strong>Who:</strong> Zaytuna Business Services Ltd, United Kingdom, is the controller of the list. Contact{" "}
-            <a className="font-semibold text-teal underline" href="mailto:zohaibsharif@gmail.com">zohaibsharif@gmail.com</a>.</li>
-          <li><strong>What we collect:</strong> your email address; your name and how you heard about us, if you give them; what the books would be for (limited company, sole trader, personal, or accountant/bookkeeper); that you ticked the consent box and its exact wording; the page you signed up on; and the date and time. We do not store your IP address with it.</li>
-          <li><strong>Why:</strong> to email you when your place on the waiting list comes up, and to know how many people of each kind have signed up. Nothing else: no newsletter, no other products, and we never sell or share the list.</li>
+            <a className="font-semibold text-teal underline" href="mailto:admin@zaytunauk.co.uk">admin@zaytunauk.co.uk</a>.</li>
+          <li><strong>What we hold:</strong> your email address; your name and how you heard about us, if you give them; what the books would be for (limited company, sole trader, personal, or accountant/bookkeeper); that you ticked the consent box and its exact wording; the page you signed up on; and the date and time. We do not store your IP address with it.</li>
+          <li><strong>Why:</strong> to email you once to say you can start using Accnomos, and to know how many people of each kind signed up. Nothing else: no newsletter, no other products, and we never sell or share the list.</li>
           <li><strong>Lawful basis:</strong> your consent (UK GDPR Article 6(1)(a)), given by ticking the box, which is never pre-ticked. Our email also follows the Privacy and Electronic Communications Regulations.</li>
           <li><strong>Where it is kept:</strong> in one file on a server we run ourselves, readable only by the service operator. Nobody else receives it. If we use an email-sending service to email you, we will name it here first; it would act only on our instructions.</li>
           <li><strong>How long:</strong> we delete the list by the end of November 2027, except for people who have become customers. Unsubscribing deletes your entry straight away.</li>
           <li><strong>Unsubscribe or erase:</strong> reply to our email, or email{" "}
-            <a className="font-semibold text-teal underline" href="mailto:zohaibsharif@gmail.com">zohaibsharif@gmail.com</a>{" "}
+            <a className="font-semibold text-teal underline" href="mailto:admin@zaytunauk.co.uk">admin@zaytunauk.co.uk</a>{" "}
             from the address you signed up with. Withdrawing consent is as easy as giving it, and we will delete your entry and confirm. You can also ask for a copy of what we hold, or for it to be corrected.</li>
           <li><strong>Complaints:</strong> if you are unhappy with how we handle your data, tell us first. You also have the right to complain to the Information Commissioner&apos;s Office:{" "}
             <a className="font-semibold text-teal underline" href="https://ico.org.uk/make-a-complaint/">ico.org.uk/make-a-complaint</a>, 0303 123 1113.</li>
         </ul>
-        <p>No decisions are made about you automatically, and you do not have to sign up to use Accnomos.</p>
+        <p>No decisions are made about you automatically, and you do not need to be on the list to use Accnomos.</p>
       </section>
 
       <section className="mt-8 space-y-3 text-[15px] leading-relaxed">
@@ -231,10 +234,8 @@ export default function PrivacyPage() {
                 { data: "Working data: Contacts, Jobs, Staff, Timesheets, Vehicles, Mileage, bank, Intake, Todos, Planner, Payroll runs, Invoicing profile", where: "Your OneDrive Accnomos folder, _System/", who: "You — names and details only; money is recomputed from the events" },
                 { data: "Microsoft sign-in (name, e-mail)", where: "This browser's sign-in cache", who: "You, shown as who is signed in" },
                 { data: "Google sign-in (name, e-mail, a one-hour access token)", where: "This browser's localStorage", who: "You, shown as who is signed in" },
-                { data: "Documents and questions sent to the AI (default: no AI choice made)", where: "Read by the AI on our own server; only if it cannot answer, sent over HTTPS to Anthropic's API (United States); not stored by us", who: "Nobody when our server answers; Anthropic as our processor when it is the backup (not used to train its models; deleted within 30 days unless its usage policy or the law needs longer)" },
+                { data: "Documents and questions sent to the AI (default: no AI choice made)", where: "Read by the AI on our own server; only if it cannot answer, or cannot read a document clearly, sent over HTTPS to Anthropic's API (United States), and if that cannot answer either, to Google's; not stored by us", who: "Nobody when our server answers and reads the document clearly; Anthropic as our processor when it is the backup (not used to train its models; deleted within 30 days unless its usage policy or the law needs longer); Google as our processor when it is the second backup (not used to improve its products; logged for a limited period to detect misuse)" },
                 { data: "Your API key for the hosted model and AI address", where: "This device only", who: "Sent per request over HTTPS so the runtime can call the model for you; never logged or stored" },
-                { data: "HMRC tokens", where: "This browser tab only", who: "Gone when the tab closes or you disconnect" },
-                { data: "Device ID and VAT number", where: "This device only", who: "Sent to HMRC as fraud-prevention data when you submit" },
                 { data: "Spoken questions", where: "Nowhere — converted then discarded", who: "Nobody keeps the audio" },
                 { data: "Questions typed into Ask about Accnomos (the website chat)", where: "Nowhere — answered by our own model from the team's notes, then discarded; not logged", who: "Nobody; it never sees anyone's books" },
                 { data: "Mail read during intake and triage", where: "Memory only; copies land in 00 Inbox and to-dos in _System/Todos", who: "You — full bodies and attachments are never fetched by triage" },
@@ -253,9 +254,9 @@ export default function PrivacyPage() {
                 </tr>
               ))}
               <tr className="border-t border-border align-top">
-                <td className="py-2 pr-3 font-semibold">waiting list (only if you sign up): email, optional name, business type, how you heard, consent, time</td>
+                <td className="py-2 pr-3 font-semibold">waiting list (closed; only if you joined it): email, optional name, business type, how you heard, consent, time</td>
                 <td className="py-2 pr-3">One file on our server (the runtime’s data volume)</td>
-                <td className="py-2">The service operator, to email you when your place on the waiting list comes up; deleted by the end of November 2027</td>
+                <td className="py-2">The service operator, to email you once to say you can start; deleted by the end of November 2027</td>
               </tr>
             </tbody>
           </table>
@@ -266,18 +267,19 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-bold">Third parties</h2>
         <ul className="list-disc space-y-2 pl-5">
           <li>Supabase — hosts our account registry (plan, billing status, usage counts, analytics events, problem reports) in a UK or EU region; never your books or financial records.</li>
-          {PAYMENTS && <li>{PAYMENTS} — our payment processor for Accnomos plans; it takes the payments and holds your payment method; we receive your plan and payment status.</li>}
+          {PAYMENTS && <li>{PAYMENTS} — {BUILD_PAYMENTS_PROVIDERS.length > 1 ? "our payment processors for Accnomos plans: the one you choose" : "our payment processor for Accnomos plans; it"} takes the payments and holds your payment method; we receive your plan and payment status.</li>}
           <li>Sentry (EU region) — receives scrubbed error reports, only where error reporting is enabled.</li>
           <li>Microsoft (sign-in and OneDrive) — under your Microsoft account terms.</li>
           <li>Google (sign-in, Google Drive, and Gmail, Calendar and Contacts) — only if you sign in with Google, under your Google account terms.</li>
           <li>Our own server — runs the AI that reads your documents and questions and transcribes spoken questions; nothing is kept.</li>
-          <li>Anthropic (Anthropic PBC, United States) — our backup AI provider and a processor: it receives a document or question only when our own server cannot answer, under its Commercial Terms (no training on your content) and Data Processing Addendum. Not used in local mode or with your own key.</li>
+          <li>Anthropic (Anthropic PBC, United States) — our backup AI provider and a processor: it receives a document or question only when our own server cannot answer, or a document our server cannot read clearly, under its Commercial Terms (no training on your content) and Data Processing Addendum. Not used in local mode or with your own key.</li>
+          <li>Google (paid AI service) — our second backup AI provider and a processor: it receives a document or question only when neither our own server nor Anthropic can answer, under its paid-service terms (not used to improve its products) and data processing addendum. Not used in local mode or with your own key.</li>
           <li>The hosted model&apos;s provider — only with your own API key, if you provide one, under that provider&apos;s terms for your key. Our server sends it nothing of yours.</li>
           <li>Our web host (IONOS, the server that terminates HTTPS for accnomos.com and api.accnomos.com) — carries your requests, including document content, over an encrypted tunnel to our own server; it is a processor for that transport only.</li>
           <li>TrueLayer — only if you connect a bank for bank feeds; it receives your bank sign-in choice and consent, and returns account and transaction data, which we write to your OneDrive.</li>
           <li>{STRIPE_VISIBLE ? "PayPal and Stripe — only if you connect either" : "PayPal — only if you connect it"} for payment links on invoices; {STRIPE_VISIBLE ? "they receive" : "it receives"} the invoice amount, reference and description needed to create the link, and {STRIPE_VISIBLE ? "tell" : "tells"} us when it is paid.</li>
           <li>A hosted inference provider chosen by the server owner — only if you use your own key and the server owner has switched on a hosted second-reading model; the document image is then sent there for an independent second reading. It is off today. In local mode documents are never sent there.</li>
-          <li>HM Revenue &amp; Customs — only if you connect HMRC.</li>
+          <li>HM Revenue &amp; Customs and Companies House — only the VAT number or company you look up, where look-ups are offered.</li>
         </ul>
         <p>
           We do not sell data, we use no advertising, and we have no third-party analytics scripts or cookies.
@@ -297,8 +299,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Where things live.</strong> Your books live in your OneDrive, in the Accnomos app folder. This
-          browser keeps your sign-in, AI choice and settings in its own localStorage (HMRC tokens live only in the
-          tab). The runtime keeps nothing: it works on your OneDrive with the token each request carries and
+          browser keeps your sign-in, AI choice and settings in its own localStorage. The runtime keeps nothing: it works on your OneDrive with the token each request carries and
           discards everything. There is no copy of your books on our side: only the account registry above.
         </p>
         <p>
@@ -325,7 +326,7 @@ export default function PrivacyPage() {
       <section className="mt-8 space-y-3 text-[15px] leading-relaxed">
         <h2 className="text-xl font-bold">Contact</h2>
         <p>
-          Zaytuna Business Services Ltd, United Kingdom · <a className="font-semibold text-teal underline" href="mailto:zohaibsharif@gmail.com">zohaibsharif@gmail.com</a>
+          Zaytuna Business Services Ltd, United Kingdom · <a className="font-semibold text-teal underline" href="mailto:admin@zaytunauk.co.uk">admin@zaytunauk.co.uk</a>
         </p>
       </section>
     </div>

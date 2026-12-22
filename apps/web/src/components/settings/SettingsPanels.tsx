@@ -310,13 +310,12 @@ export default function SettingsPanels() {
             <div className="flex items-center justify-between gap-3 py-3">
               <dt className="text-[15px] font-bold text-ink">HMRC</dt>
               <dd className="flex flex-wrap items-center gap-3">
-                <span className="text-sm text-muted">Sandbox · not connected</span>
-                {/* A real integration: its connect step lives on the VAT page (no disabled stand-in here). */}
+                <span className="text-sm text-muted">Filing files for your own software</span>
                 <Link
                   href="/vat"
                   className="inline-flex h-10 items-center whitespace-nowrap rounded-xl border-2 border-teal bg-white px-4 text-sm font-bold text-teal-dark"
                 >
-                  Connect on the VAT page
+                  Open VAT returns
                 </Link>
               </dd>
             </div>

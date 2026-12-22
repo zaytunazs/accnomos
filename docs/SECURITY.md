@@ -1,18 +1,18 @@
 # Security
 
-Accnomos is a hackathon project. This page says what the public API protects, what it deliberately does not,
+This page says what the public API protects, what it deliberately does not,
 and how to report a problem. Deployment hardening is in [`deploy/README.md`](../deploy/README.md).
 
 ## Threat model
 
 - Public API on `api.accnomos.com`: front proxy (TLS) → tunnel → edge nginx → two stateless services.
-- **No server state and no accounts** (one opt-in exception: the operator's early-adopter list, below).
+- **No server state and no accounts** (one opt-in exception: the operator's closed waiting list, below).
   Every request carries the caller's own credentials in headers:
   `X-Graph-Token` (Microsoft Graph, the user's OneDrive/Outlook), `X-Meta-Api-Key` (bring-your-own AI key),
   `X-HMRC-Access-Token` (HMRC MTD). The books live in the user's own cloud folder.
 - The **relay** is the one component with a secret (the HMRC client secret, from the environment).
 - **One opt-in exception: the demo sandbox** (`DEMO_MODE=1`, `services/runtime/app/demo.py`). It keeps fictional
-  sample books in the runtime's memory, one copy per visitor, so judges can use the app without a Microsoft sign-in.
+  sample books in the runtime's memory, one copy per visitor, so visitors can use the app without a Microsoft sign-in.
   No Microsoft password, token or refresh token exists anywhere in that flow, and no real user data enters it.
 - Attackers we design for: anonymous internet clients, malicious documents (receipts, mail attachments, bank CSVs)
   that reach the model, and a hostile web page in the user's browser.
@@ -49,7 +49,8 @@ and how to report a problem. Deployment hardening is in [`deploy/README.md`](../
 | Online payments | The server holds only the platform's Stripe/PayPal credentials (env); a user's link is the account id in their own OneDrive, never a token (Stripe's deprecated OAuth tokens are dropped). Connect `state` is HMAC-signed, expires after 15 min, is spent once per step (callback, connect), names the provider, and carries a hash of the signed-in user and of a secret only the starting browser tab holds, so a code or merchant id started elsewhere cannot be linked to someone's books; `redirect_to` must be Settings on a `CORS_ORIGINS` origin. A PayPal merchant is accepted only when PayPal confirms it onboarded through that sign-up (`tracking_id`). Amounts and fees for approval are read again from the provider, never from the browser; nothing is posted without `confirm: true`. Live keys/APIs are refused unless `PAYMENTS_LIVE=1`; calls go only to the configured provider bases with no redirects | `app/online_payments.py`, `payment_providers.py`, `routes_online_payments.py` | `test_online_payments.py`, `test_payment_provider_calls_go_only_to_the_configured_provider_bases` |
 | Containers | Pinned bases, non-root, read-only root filesystem, no capabilities, healthchecks, loopback-only ports | `deploy/` | `test_deploy_hardening.py` |
 | Correlation | Every response carries `X-Correlation-Id`; the same id is in the error body and the server log line | middleware | `test_every_response_has_a_correlation_id` |
-| Early-adopter list | `POST /public/early-access` and its neutral alias `POST /public/sign-up` (same handler; no sign-in) answer 503 and creates no file unless `EARLY_ACCESS_ENABLED=1`; email shape-checked and lower-cased, every field length-capped, unknown fields refused; consent must be `true` with one of the two exact stored wordings (pre-launch or neutral), the one ticked being stored; honeypot field answers success and keeps nothing; its own per-IP bucket (`EARLY_ACCESS_PER_MIN`, 5) on top of the global one; same answer for new and repeat addresses (no enumeration); file `0600` on the `runtime-data` volume, never in git or the image; CSV export defuses formula cells | `app/early_access.py`, `deploy/` | `test_early_access.py`, `test_early_access_list_lives_on_the_data_volume_only` |
+| Closed waiting list | No route reads or writes it any more; the owner's command line counts, exports and erases. File `0600` on the `runtime-data` volume, never in git or the image; CSV export defuses formula cells | `app/early_access.py`, `deploy/` | `test_early_access.py`, `test_early_access_list_lives_on_the_data_volume_only` |
+| Test connections | With `TEST_CONNECTIONS=demo` (the compose default) the PayPal, TrueLayer and eBay sandboxes answer only the demo sandbox; a customer's own books are refused | `app/sandbox_services.py` | `test_sandbox_services.py` |
 
 ## Supply chain
 
@@ -66,26 +67,26 @@ and how to report a problem. Deployment hardening is in [`deploy/README.md`](../
   `flutter test` and `flutter analyze` are unaffected. The upload key itself is created by
   `tools/make_upload_key.ps1` and used by `tools/build_release.ps1`.
 
-## Early-adopter list (personal data the operator keeps)
+## The closed waiting list (personal data the operator keeps)
 
-People who sign up before the public launch (November 2026) get 3 months free and one email at launch. This is
-marketing data held by the operator, separate from anyone's books, and handled under UK GDPR and PECR:
+People could leave their email before Accnomos opened. The list is closed (no form and no route adds to it) and what is on
+it is kept until those people have been contacted. It is held by the operator, separate from anyone's books, and handled
+under UK GDPR and PECR:
 
-- **Controller:** Zaytuna Business Services Ltd (zohaibsharif@gmail.com). No DPO is required at this size.
+- **Controller:** Zaytuna Business Services Ltd (admin@zaytunauk.co.uk). No DPO is required at this size.
 - **Collected:** email; optional name; business type (company / sole trader / personal / accountant); optional "how
-  did you hear about us"; the consent flag and its exact wording (*"Email me once Accnomos launches, with my 3 months
-  free. I can unsubscribe any time."*); the source page; the UTC time. No IP address is stored.
-- **Why:** one launch email with the offer, and a count by business type. Nothing else, no sharing, no sale.
+  did you hear about us"; the consent flag and its exact wording; the source page; the UTC time. No IP address is stored.
+- **Why:** one email to say they can start, and a count by business type. Nothing else, no sharing, no sale.
 - **Lawful basis:** consent (UK GDPR Art. 6(1)(a)), by an unticked checkbox, separate from anything else. PECR
   reg. 22 needs consent for marketing email to individuals and to sole traders and non-limited partnerships; the
   same consent covers limited-company addresses, where PECR does not require it.
-- **Retention:** deleted 12 months after launch (end of November 2027) unless the person became a customer.
-- **Unsubscribe / erasure:** reply to the email or write to zohaibsharif@gmail.com; the owner runs
+- **Retention:** deleted by the end of November 2027 unless the person became a customer.
+- **Unsubscribe / erasure:** reply to the email or write to admin@zaytunauk.co.uk; the owner runs
   `python -m app.early_access delete --email …` (`docs/PRODUCTION.md` § 6), which removes every line for that address.
 - **Where:** one JSON-lines file on the server's `runtime-data` volume, owner-only permissions; no web admin.
-  The privacy page (`/privacy#early-access`) says all of the above, including the right to complain to the ICO.
+  The privacy page (`/privacy#sign-up`) says all of the above, including the right to complain to the ICO.
 
-## Out of scope for the hackathon
+## Out of scope
 
 - **Authentication of callers.** There are no accounts: whoever holds a valid Graph/HMRC token can use it, as with
   the providers' own APIs. The runtime does not verify that `X-User` matches the Graph token's user; it is an audit
@@ -180,5 +181,4 @@ option is not available, open an issue that says only that you have a security r
 will set up a private channel.
 
 Include what you found, how to reproduce it, and the `X-Correlation-Id` of any request involved. Never include real
-tokens or anyone's financial data; HMRC sandbox test users are fine. This is a hackathon project, so there is no
-bug bounty.
+tokens or anyone's financial data; HMRC sandbox test users are fine. There is no bug bounty.

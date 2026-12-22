@@ -33,18 +33,8 @@ The hackathon is finished (submitted 4 Nov). This handover is for the next sessi
 - **Owner to do: apply `supabase/migrations/0002_support.sql`** in the Supabase SQL editor. It is NOT applied; until then tickets fail on the live registry.
 - No system mail sender exists: user notifications are in-app, or emailed from the admin's mailbox when ticked. PayPal has no support-case API (see docs/HONESTY.md).
 
-## Payments: how to add PayPal
-- **Plan payments** use the backend setting `PAYMENTS_PROVIDER` (`none` by default, or `stripe`) in `services/runtime/app/billing/payments.py`, mirrored on the web in `apps/web/src/lib/payments.ts` / `NEXT_PUBLIC_PAYMENTS_PROVIDER`.
-  - With `none`, checkout, the customer portal and top-up return 503 with a neutral sentence.
-  - The web shows the plans, the trial and promo codes with: "Paid plans can't be bought here at the moment…". It shows no Stripe name.
-  - `/account` returns `payments_provider`.
-- **To add PayPal:**
-  1. Add `paypal` to both `payments` modules.
-  2. Write `paypal_api.py` next to `stripe_api.py`, covering PayPal Subscriptions (plans, subscribe, cancel) and its webhooks.
-  3. Wire it through `routes.py` (`stripe_or_503`; make that a generic provider), `service.py` and `webhooks.py`.
-  4. Use the fakes in `fakes.py` for tests.
-  5. On the web, change `PlanBilling.tsx`, `PlanLimitDialog.tsx`, `PricingView.tsx`, `privacy/page.tsx` and `settings/billing` (`BillingReturn.tsx`).
-  6. The contract test `tests/test_billing_contract.py` pins the shapes in `docs/billing/api_shapes.json`. Regenerate with `UPDATE_API_SHAPES=1`. Web check: `apps/web/tests/unit/api-shapes.test.ts`.
+## Payments
+- **Plan payments**: see "Plan billing" below, and `docs/PRODUCTION.md` 3c for going live with Stripe and PayPal.
 - **Invoice payment links** (customers paying a user's invoice) are a separate feature: `app/online_payments.py`, `routes_online_payments.py` and `components/settings/OnlinePayments.tsx`. `paypal-direct` extends this.
 
 ## Payments: PayPal is the default (branch `paypal-default`, 11 Nov 2026)
@@ -56,7 +46,8 @@ The hackathon is finished (submitted 4 Nov). This handover is for the next sessi
   disconnect it); hidden Stripe refuses connect and new links with a 503 sentence. The web's
   `NEXT_PUBLIC_STRIPE_VISIBLE=1` only changes static wording. Playwright sets `STRIPE_VISIBLE=1` so its Stripe flow
   still runs.
-- **Plan billing** (`app/billing/`): `PAYMENTS_PROVIDER` = `none` (default) | `paypal` | `stripe`, mirrored on the web
+- **Plan billing** (`app/billing/`): `PAYMENTS_PROVIDER` = `none` (default) or a list, `stripe,paypal` for both (22 Dec
+  2026: the customer chooses; going live: PRODUCTION.md 3c), mirrored on the web
   by `NEXT_PUBLIC_PAYMENTS_PROVIDER` (`lib/payments.ts`). With `paypal`:
   - `billing/paypal_api.py`: PayPal Subscriptions (Catalog product, Billing plans, subscribe with return/cancel URLs ->
     approve link, get, cancel, revise for a plan change), an Orders v2 order for the £3 top-up, and webhook checks via

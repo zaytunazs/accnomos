@@ -131,8 +131,11 @@ function Body({ account, id }: { account: AccountInfo; id: string }) {
       </section>
 
       <section aria-labelledby="u-stripe" className={card}>
-        <h2 id="u-stripe" className={h2}>Stripe</h2>
-        {!data.stripe ? <p className="mt-1 text-sm text-muted">No Stripe customer yet (no card added), or Stripe is not set up on this server.</p> : (
+        <h2 id="u-stripe" className={h2}>Payments</h2>
+        {data.account.stripe_subscription_id?.startsWith("I-") && (
+          <p className="mt-1 text-sm text-ink">Pays with PayPal (subscription {data.account.stripe_subscription_id}). Payments and refunds are in the PayPal business account.</p>
+        )}
+        {!data.stripe ? <p className="mt-1 text-sm text-muted">No Stripe customer (no card added), or Stripe is not set up on this server.</p> : (
           <>
             <dl className="mt-2 divide-y divide-border">
               {dl("Customer", data.stripe.customer || "—")}

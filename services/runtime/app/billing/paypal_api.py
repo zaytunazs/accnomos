@@ -1,6 +1,6 @@
 """PayPal Subscriptions for Accnomos's own plans (not the users' invoice payment links: app/payment_providers.py).
 
-`PAYMENTS_PROVIDER=paypal` (app/billing/payments.py). Sandbox by default (`PAYPAL_BASE`, the same REST app as the
+`paypal` in `PAYMENTS_PROVIDER` (app/billing/payments.py). Sandbox by default (`PAYPAL_BASE`, the same REST app as the
 invoice links: `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET`); PayPal's live API is refused unless `PAYMENTS_LIVE=1`.
 
 No SDK: each call is the documented JSON request, so the tests can check it field by field through `TRANSPORT`
@@ -50,7 +50,7 @@ Decisions (docs/billing/PLANS_AND_CONTRACT.md):
     false}, so PayPal adds 20% UK VAT on top (Starter £10 + £2). One flat rate: PayPal has no Stripe Tax equivalent,
     so no reverse charge for non-UK business customers. The top-up order carries the 60p VAT as item tax.
   * **Plan ids** come from env, `PAYPAL_PLAN_<STARTER|COMPREHENSIVE|ULTIMATE>_<MONTH|YEAR>` (made once by
-    `tools/paypal_billing_setup.py` in the sandbox), so no Supabase column is added.
+    `tools/paypal_billing_setup.py`), so no Supabase column is added.
   * **Ids are kept in the existing columns:** the PayPal subscription id (`I-…`) in `accounts.stripe_subscription_id`
     (unique, and the code that asks "has a subscription?" works for both). The payer id is not kept: one PayPal
     account may pay for several Accnomos accounts, and `stripe_customer_id` is unique. Renaming the columns is a later
@@ -426,11 +426,11 @@ def live_refused(cfg: PayPalSettings) -> bool:
 
 
 def client() -> PayPalBilling | None:
-    """The PayPal client when PayPal is the plan provider (app/billing/payments.py) and has credentials; None
+    """The PayPal client when PayPal is a plan provider (app/billing/payments.py) and has credentials; None
     otherwise, or when it points at PayPal's live API without PAYMENTS_LIVE=1."""
     from app.billing import payments
 
     cfg = settings()
-    if payments.provider() != "paypal" or not cfg.configured or live_refused(cfg):
+    if "paypal" not in payments.providers() or not cfg.configured or live_refused(cfg):
         return None
     return PayPalBilling(cfg)

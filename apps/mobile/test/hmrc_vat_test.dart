@@ -28,6 +28,15 @@ void main() {
     expect(told.fulfilled(now: DateTime(2026, 11, 4)).received, '2026-08-01');
   });
 
+  testWidgets('customers see filing greyed out, with where to get the bridging file', (tester) async {
+    expect(hmrcSandboxFiling, isFalse);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: FilingOffCard())));
+    expect(tester.widget<FilledButton>(find.byKey(const Key('hmrc-off'))).onPressed, isNull);
+    expect(find.text('Submit VAT return to HMRC'), findsOneWidget);
+    expect(find.textContaining('File it yourself'), findsOneWidget);
+    expect(find.textContaining('sandbox'), findsNothing);
+  });
+
   test('processing date reads as a day and a time', () {
     expect(ukDateTime('2026-11-04T03:36:36.039258Z'), startsWith('4 Nov 2026, '));
     expect(ukDateTime('not a date'), 'not a date');

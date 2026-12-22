@@ -14,11 +14,12 @@ from fastapi.testclient import TestClient
 
 from app import public_chat as pc
 from app.ai.config import AiConfig
+from app.billing.plans import DEFAULT_PLANS
 from app.main import app
 from app.security import TokenBucket
 
 CFG = AiConfig(mode="local", base_url="http://ollama.invalid", model="stub-model")
-CONTACT = "zohaibsharif@gmail.com"
+CONTACT = "admin@zaytunauk.co.uk"
 
 
 class FakeModel:
@@ -73,10 +74,22 @@ def test_kb_parses_into_named_sections_with_unique_ids():
 
 def test_kb_states_the_honest_limits():
     text = " ".join(s.body for s in pc.knowledge())
-    assert "sandbox only" in text
-    assert "no published pricing" in text
-    assert "tested with automated tests against fakes" in text
-    assert "run live on synthetic photos only" in text  # the receipt-crop image model
+    for claim in (
+        "straight from Accnomos to HMRC is not available",
+        "bridging file",
+        "does not send payroll (RTI) to HMRC",
+        "no multi-currency bookkeeping",
+        "real phone photos can score",
+        "There is no iPhone app",
+    ):
+        assert claim in text, claim
+
+
+def test_kb_prices_are_the_plans_prices():
+    pricing = next(s for s in pc.knowledge() if s.id == "pricing").body
+    for plan in DEFAULT_PLANS:
+        assert f"{plan['name']} at £{plan['price_month_pence'] // 100}" in pricing
+    assert "3-month free trial" in pricing
 
 
 def test_kb_heading_without_an_id_is_an_error():
@@ -173,7 +186,7 @@ def test_answer_cites_kb_sections_and_the_model_saw_only_those(client: TestClien
     out = ask(client, "Where are my books stored?")
     assert out["refused"] is False and out["reason"] == "answered"
     assert out["answer"] == "Your books stay in your own OneDrive."
-    assert out["sections"] == [{"id": "your-data", "title": "Your data stays in your OneDrive"}]
+    assert out["sections"] == [{"id": "your-data", "title": "Your data stays in your own storage"}]
     [messages] = model.calls
     assert messages[0] == {"role": "system", "content": pc.SYSTEM_PROMPT}
     shown = messages[1]["content"]
@@ -210,7 +223,7 @@ def test_foreign_links_and_addresses_are_removed(client: TestClient, model: Fake
         "answerable": True,
         "answer": (
             "See [our guide](https://evil.example/phish) or http://bit.ly/x, visit www.example.org, "
-            "evil.com, email someone@else.com or zohaibsharif@gmail.com, or go to https://accnomos.com/privacy."
+            "evil.com, email someone@else.com or admin@zaytunauk.co.uk, or go to https://accnomos.com/privacy."
         ),
         "sections": ["your-data"],
     }
@@ -334,16 +347,22 @@ def test_the_test_mode_stub_answers_from_the_first_note():
 
 
 # --------------------------------------------------------------------------- #
-# Submission build (default) and pre-launch build
+# Wording
 # --------------------------------------------------------------------------- #
 
-PRELAUNCH_WORDS = ("coming soon", "launching", "early access", "november 2026")
 
-
-def test_submission_mode_notes_never_mention_a_launch_or_coming_soon(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.delenv("PUBLIC_SUBMISSION_MODE", raising=False)
-    text = " ".join(s.body for s in pc.knowledge()).lower()
-    for word in PRELAUNCH_WORDS:
+def test_notes_are_written_for_customers():
+    text = " ".join(f"{s.title} {s.body}" for s in pc.knowledge()).lower()
+    for word in (
+        "coming soon",
+        "launch",
+        "early access",
+        "waiting list",
+        "hackathon",
+        "judge",
+        "sandbox",
+        "honesty.md",
+    ):
         assert word not in text, word
     assert re.search(r"\bbeta\b", text) is None
     availability = next(s for s in pc.knowledge() if s.id == "availability")
@@ -358,20 +377,9 @@ THIRD_PARTY_NAMES = (
 )
 
 
-@pytest.mark.parametrize("mode", ["1", "0"])
-def test_notes_name_no_non_meta_tool_engine_or_hardware(monkeypatch: pytest.MonkeyPatch, mode: str):
+def test_notes_name_no_non_meta_tool_engine_or_hardware():
     """Owner's rule: the public chat names no third-party model, tool or engine; since 11 Nov 2026 the AI is "Accnomos
     AI" on our own server, with a backup provider under contract (named only on the privacy page)."""
-    monkeypatch.setenv("PUBLIC_SUBMISSION_MODE", mode)
     text = " ".join(f"{s.title} {s.body}" for s in pc.knowledge())
     assert re.findall(THIRD_PARTY_NAMES, text, flags=re.IGNORECASE) == []
     assert "Accnomos AI" in text and "backup AI provider under contract" in text
-
-
-def test_prelaunch_notes_give_the_launch_date_and_the_demo(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("PUBLIC_SUBMISSION_MODE", "0")
-    assert "availability" in [s.id for s in pc.retrieve("When can I use it?")]
-    availability = next(s for s in pc.knowledge() if s.id == "availability")
-    assert "The public launch is November 2026" in availability.body
-    assert "try the demo" in availability.body
-    assert "[prelaunch]" not in " ".join(s.body for s in pc.knowledge())

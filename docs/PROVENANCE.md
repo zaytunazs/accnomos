@@ -1,6 +1,6 @@
 # Provenance: what existed before the hackathon, and when everything else was made
 
-Accnomos was started for an earlier hackathon whose building period began on Mon 26 Oct 2026 ("kickoff" below), and is
+Accnomos was started for an earlier hackathon whose building period began on Mon 26 Oct 2026 ("kickoff" below), and was
 entered in the PayPal AI Hackathon, whose submission period runs from 1 Oct to 12 Nov 2026: every commit is inside it.
 The hackathon rules ask that the repository holds only work done during the event, and that anything that pre-existed is
 named. This page is the evidence for both. Every timestamp below was read from `git log` on a

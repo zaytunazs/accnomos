@@ -1,4 +1,4 @@
-# Demo seed: a judge's walkthrough of Bramblewood Joinery Ltd
+# Demo seed: a walkthrough of Bramblewood Joinery Ltd
 
 `tools/seed_demo.py` fills a **throwaway** Microsoft account's OneDrive with six months of books for the fictional
 Bramblewood Joinery Ltd. Every document, invoice and statement it writes is labelled *SAMPLE — FICTIONAL COMPANY*.
@@ -80,10 +80,10 @@ shell history, and it is kept in memory only. How long it takes is unmeasured: o
 * Then, in the web app, open **Connect → Business details** and set the name to *Bramblewood Joinery Ltd*. The scan uses
   it to tell sales from purchases. This setting lives in the browser, so the seed can't set it for you.
 
-## 3. What the judge sees
+## 3. What the account shows
 
 The figures are for a run in Oct–Dec 2026 with stagger 1. They were computed from a run on the in-memory fake OneDrive. The seed has
-**not yet been run against a real account**, so check each page once on the throwaway account before judges arrive.
+**not yet been run against a real account**, so check each page once on the throwaway account before a demonstration.
 
 | Page | What is there |
 |---|---|

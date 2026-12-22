@@ -534,8 +534,8 @@
     },
     {
       "id": "vat-return",
-      "title": "Do a VAT return and send it to HMRC",
-      "summary": "Pick the quarter, check the nine boxes worked out from your approved entries, then connect to HMRC and submit, or make a bridging file.",
+      "title": "Do a VAT return",
+      "summary": "Pick the quarter, check the nine boxes worked out from your approved entries, then download the bridging file and file it with bridging software.",
       "category": "tax",
       "platforms": [
         "web",
@@ -552,10 +552,8 @@
         "submit",
         "file",
         "bridging",
-        "obligations",
         "quarter",
-        "period",
-        "declaration"
+        "period"
       ],
       "steps": [
         {
@@ -571,18 +569,12 @@
           "alt": "A VAT box with its explanation."
         },
         {
-          "title": "Connect to HMRC",
-          "body": "Under **Connect to HMRC**, press **Connect to HMRC** and sign in with your HMRC online services account (in the demo, HMRC's sandbox test user)."
+          "title": "Make the bridging file",
+          "body": "Under **File it yourself**, download the return as CSV or XLSX. The nine boxes are in fixed cells, ready for bridging software."
         },
         {
-          "title": "Pick the obligation",
-          "body": "Press **Show obligations** and pick the period that matches your return; its row says *matches your return*.",
-          "image": "/help/vat-return-4.webp",
-          "alt": "HMRC's obligations, one marked as matching the return."
-        },
-        {
-          "title": "Submit",
-          "body": "Press **Prepare submission**, read the declaration, tick **I confirm the information is true and complete**, and submit. The receipt is saved to **06 VAT returns** and listed under **Previous receipts**."
+          "title": "File it",
+          "body": "Upload the file to HMRC-recognised bridging software and submit it there with your HMRC sign-in. **Submit VAT return to HMRC** in Accnomos is greyed out: sending a return straight from the app is not available."
         }
       ],
       "troubleshooting": [
@@ -591,16 +583,12 @@
           "fix": "Set your VAT quarters in Settings › Business first."
         },
         {
-          "problem": "The submit button stays disabled",
-          "fix": "Tick the declaration: nothing is sent until you do."
+          "problem": "The submit button is greyed out",
+          "fix": "Accnomos does not send returns straight to HMRC. Use File it yourself on the same page."
         },
         {
-          "problem": "Nothing in HMRC's list matches",
-          "fix": "A return filed elsewhere may already cover it: check HMRC's list first."
-        },
-        {
-          "problem": "You would rather use bridging software",
-          "fix": "File it yourself makes the return as a CSV or XLSX for HMRC-recognised bridging software."
+          "problem": "A return I filed still shows as open",
+          "fix": "Accnomos does not hear from HMRC about returns filed elsewhere. Your bridging software or HMRC account shows what was received."
         }
       ],
       "related": [

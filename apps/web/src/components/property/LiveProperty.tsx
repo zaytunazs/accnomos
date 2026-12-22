@@ -6,6 +6,8 @@ import type { AccountInfo } from "@azure/msal-browser";
 import { useAccount } from "@/components/jobs/useAccount";
 import SignInCta from "@/components/SignInCta";
 import { LoadingSkeleton, RuntimeErrorNote, isAuthError, isServerError } from "@/components/States";
+import FilingOff from "@/components/filing/FilingOff";
+import { useHmrcStatus } from "@/lib/hmrc-status";
 import { clientFacts, disconnect, finishConnect, loadTokens, startConnect, takeCallback } from "@/lib/hmrc";
 import { gbp, ukDate } from "@/lib/runtime";
 import {
@@ -531,6 +533,7 @@ function MtdUpdate({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<RtPropertySubmission[]>([]);
+  const status = useHmrcStatus();
 
   useEffect(() => {
     const cb = callback;
@@ -630,7 +633,7 @@ function MtdUpdate({
       </h2>
       <p className="mt-1 text-sm text-muted">
         Making Tax Digital for Income Tax: each update covers 6 April to the end of the quarter and replaces the one before. Accnomos makes the file to
-        submit; sending it straight to HMRC works in HMRC&apos;s sandbox only.
+        submit with your MTD software or agent.
       </p>
       {note && (
         <p role="status" className="mt-3 rounded-xl bg-ground px-4 py-3 text-[15px] text-ink">
@@ -679,6 +682,8 @@ function MtdUpdate({
       )}
 
       <div className="mt-5 border-t border-border pt-4">
+        {!status ? null : !status.itsaSubmit ? <FilingOff kind="property" bare /> : (
+        <>
         <h3 className="text-[17px] font-extrabold text-ink">HMRC sandbox</h3>
         <p className="mt-1 text-sm text-muted">Test data only: nothing reaches your real tax account.</p>
         {!connected ? (
@@ -720,6 +725,8 @@ function MtdUpdate({
               </button>
             </div>
           </div>
+        )}
+        </>
         )}
         {sent.length > 0 && (
           <ul aria-label="Updates sent" className="mt-3 flex flex-col gap-1 text-sm">

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { VersionStrip } from "@/components/StatusStrips";
-import { CONTACT_EMAIL, DEMO_GUIDE, JUDGES_PAGE } from "@/lib/public-site";
+import { CONTACT_EMAIL, DEMO_GUIDE } from "@/lib/public-site";
 import { LogoMark } from "./Marks";
 import PublicHeader from "./PublicHeader";
 
@@ -47,10 +47,9 @@ function SiteFooter() {
           {/* Footer microcopy from docs/marketing/COPY.md. */}
           <p className="mt-3 max-w-sm text-sm leading-relaxed">
             Accounting, intelligently done. Your books stay in your OneDrive. Sample figures on this page are fictional.
-            HMRC contact is sandbox only.
           </p>
           <p className="mt-3 max-w-sm text-sm leading-relaxed">
-            Built for the PayPal AI Hackathon by Zaytuna Business Services Ltd.
+            Made in the UK by Zaytuna Business Services Ltd.
           </p>
           <p className="mt-3 text-sm">
             Questions:{" "}
@@ -86,7 +85,6 @@ function SiteFooter() {
             { href: "/how-it-works", text: "How each feature works" },
             { href: "/ai-models", text: "AI models used" },
             { href: `mailto:${CONTACT_EMAIL}`, text: "Contact us" },
-            { href: JUDGES_PAGE, text: "For judges" },
           ]}
         />
       </div>

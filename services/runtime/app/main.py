@@ -43,8 +43,10 @@ def cors_origins(raw: str) -> list[str]:
 # Browsers (PWA) call the runtime directly; it keeps nothing, so CORS is the only gate. The security middleware
 # sits inside CORS so its 4xx/5xx answers still reach the page.
 from app.billing.middleware import BillingMiddleware  # noqa: E402
+from app.sandbox_services import SandboxServicesMiddleware  # noqa: E402
 
-app.add_middleware(BillingMiddleware)  # innermost: plan limits and read-only accounts (app/billing/middleware.py)
+app.add_middleware(SandboxServicesMiddleware)  # innermost: sandbox connections are for the demo
+app.add_middleware(BillingMiddleware)  # next: plan limits and read-only accounts (app/billing/middleware.py)
 app.add_middleware(
     GoogleTokenAlias
 )  # next: a Google client's: a Google client's `Authorization: Bearer` -> X-Graph-Token
@@ -427,11 +429,6 @@ from app.routes_files import router as files_router  # noqa: E402  /files/overvi
 
 app.include_router(files_router)
 app.include_router(backups_router)
-
-
-from app.early_access import router as early_access_router  # noqa: E402  POST /public/early-access (off by default)
-
-app.include_router(early_access_router)
 
 from app.routes_profile import router as profile_router  # noqa: E402  GET/PUT /profile (app/profile.py)
 

@@ -1,9 +1,10 @@
-"""Create Accnomos's PayPal product and the six plan prices in the PayPal SANDBOX, then print the env lines.
+"""Create Accnomos's PayPal product and the six plan prices in PayPal, then print the env lines.
 
 Uses the runtime's own code (services/runtime/app/billing/paypal_api.py), so the requests are the ones the tests
-check against the fakes. Sandbox only: refused when PAYPAL_BASE points at PayPal's live API.
+check against the fakes. The sandbox unless PAYPAL_BASE points at PayPal's live API, and then only with --live. It
+creates the product and the plans; it takes no money.
 
-    PAYPAL_CLIENT_ID=… PAYPAL_CLIENT_SECRET=… uv run python tools/paypal_billing_setup.py
+    PAYPAL_CLIENT_ID=… PAYPAL_CLIENT_SECRET=… uv run python tools/paypal_billing_setup.py [--live]
 
 Prices come from the plans seed (Starter £10, Comprehensive £20, Ultimate £50 a month; yearly = 2 months free),
 ex VAT, with PAYPAL_VAT_PERCENT (20) added on top by PayPal. Each request carries a PayPal-Request-Id, so running it
@@ -29,10 +30,12 @@ from app.billing.plans import DEFAULT_PLANS  # noqa: E402
 async def main() -> int:
     cfg = paypal_api.settings()
     if not cfg.configured:
-        print("Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET (the sandbox REST app) first.", file=sys.stderr)
+        print("Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET (the REST app) first.", file=sys.stderr)
         return 2
-    if not cfg.sandbox:
-        print(f"Refused: PAYPAL_BASE is {cfg.base}, not the sandbox ({paypal_api.SANDBOX}).", file=sys.stderr)
+    live = "--live" in sys.argv[1:]
+    if live == cfg.sandbox:  # the flag and the address must agree, so neither is live by accident
+        want = f"PAYPAL_BASE={paypal_api.LIVE}" if live else "--live"
+        print(f"Refused: PAYPAL_BASE is {cfg.base}. Add {want} if you mean PayPal's live account.", file=sys.stderr)
         return 2
     api = paypal_api.PayPalBilling(cfg)
     product = await api.create_product()

@@ -2,7 +2,6 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test, TODAY } from "./fixtures";
-import { routeSandboxRelay } from "./sandbox-relay";
 
 /**
  * Screenshots for the how-to guides (docs/howto/*.md), from the demo sandbox's fictional sample books: the company demo
@@ -234,31 +233,10 @@ test("company demo", async ({ page }) => {
     await page.keyboard.press("Escape");
   });
   if (!/\/vat$/.test(page.url())) await page.goto("/vat");
-  await routeSandboxRelay(page); // HMRC's sandbox, as a routed relay answers it (e2e/sandbox-relay.ts)
-  const hmrc = page.getByRole("region", { name: "Connect to HMRC" });
-  await bring(page, hmrc, 120);
-  await mark(hmrc.getByRole("button", { name: "Make an HMRC sandbox test user" }));
+  const yourself = page.getByRole("region", { name: /File it yourself/ });
+  await bring(page, yourself, 120);
+  await mark(yourself.getByRole("button", { name: /XLSX/ }).first());
   await shoot(page, "vat-return-3");
-  // The sandbox connect flow can need HMRC's own sign-in page: when it does not come back here, keep the earlier pictures.
-  await soft("vat-return-4..6", async () => {
-    await hmrc.getByRole("button", { name: "Make an HMRC sandbox test user" }).click();
-    await hmrc.getByRole("button", { name: "Connect to HMRC sandbox" }).click();
-    await hmrc.getByRole("button", { name: "Show obligations" }).click();
-    await expect(hmrc.getByRole("radio", { name: "Choose period 18A2" })).toBeChecked();
-    await bring(page, hmrc, 120);
-    await shoot(page, "vat-return-4");
-    await hmrc.getByRole("button", { name: "Prepare submission" }).click();
-    await hmrc.getByLabel("I confirm the information is true and complete").check();
-    const submit = hmrc.getByRole("button", { name: "Submit to HMRC sandbox" });
-    await bring(page, submit, 420);
-    await mark(submit);
-    await shoot(page, "vat-return-5");
-    await submit.click();
-    const done = hmrc.getByRole("heading", { name: /Submitted to HMRC sandbox/ });
-    await expect(done).toBeVisible();
-    await bring(page, done, 200);
-    await shoot(page, "vat-return-6");
-  });
 
   // ---- income-tax-update
   const business = await settings(page, "Business");
@@ -276,7 +254,7 @@ test("company demo", async ({ page }) => {
   await shoot(page, "income-tax-update-2");
   await page.goto("/self-employment");
   await expect(page.getByRole("heading", { name: /Self-employment/, level: 1 })).toBeVisible();
-  await mark(page.getByRole("button", { name: /Connect to HMRC for Income Tax/ }));
+  await mark(page.getByRole("region", { name: /Quarterly update figures/ }).getByRole("button", { name: /XLSX/ }).first());
   await shoot(page, "income-tax-update-3");
 
   // ---- payroll-paye

@@ -3,8 +3,7 @@
 **Pitch in one line:** *AI proposes, you approve, code calculates. Your books live in your own OneDrive.*
 
 **Who is signed in:** a throwaway **personal Microsoft account** (not anyone's real books) with OneDrive opened once, on the
-laptop's browser at `https://accnomos.com`. HMRC is a separate sandbox **test user** (`POST /hmrc/test-user` on the relay gives
-`userId`, `password`, `vrn`; keep them on a card). On the phone, the **debug build**, signed in with the same Microsoft account
+laptop's browser at `https://accnomos.com`. On the phone, the **debug build**, signed in with the same Microsoft account
 (from 0.3.1+4 a Play build carries the Play signing hash registered in Entra, but sign-in on a real phone is still untried, see `docs/HONESTY.md`).
 **Sample business:** Bramblewood Joinery Ltd, fictional, shown only while signed out and labelled "SAMPLE — FICTIONAL COMPANY". Once signed in, every page shows the throwaway account's own (empty) books.
 
@@ -16,7 +15,7 @@ lines from 1 January last year (salary, rent, bills, groceries, coffee rising th
 subscriptions, savings transfers), household categories, budgets and five goals with mixed statuses (school fees off
 track, holiday pot at risk, rainy-day fund on track, coffee over last year's level less 30%, groceries this month). It
 opens on `/personal`; it builds in well under a second. Start either from the landing page ("Try the demo" / "Try the
-personal demo"), `/demo`, `/judges`, `/join` or `/connect`; the demo bar switches between them (`POST /demo/session?kind=`).
+personal demo"), `/demo`, `/join` or `/connect`; the demo bar switches between them (`POST /demo/session?kind=`).
 
 **The numbers.** The demo date is 4 Nov 2026, so on stagger 1 the current VAT period is **Oct–Dec 2026**. The receipt is
 `https://accnomos.com/sample-receipt.png` (`apps/web/public/sample-receipt.png`, drawn by `tools/make_sample_receipt.py`):
@@ -48,13 +47,13 @@ Test mode differs from the stage in three visible ways: the model is called `acc
 5. On **Home**, press **Dismiss** on *Get set up*, so the dashboard tiles are on screen at the end.
 6. Download the sample receipt to the laptop. Have `docs/AI_MODELS.md`, `pytest -q` in `services/hmrc-relay` (119 pass, HMRC mocked) and a screen recording ready as the last resorts below.
 
-For judges who want to click through six months of books rather than one receipt: **judges can use their own Microsoft
+To click through six months of books rather than one receipt, **use your own Microsoft
 account and press Load sample books.** Signed in on accnomos.com with an empty Accnomos folder, Home (and Connect's last
 step) shows *Try it with sample books*; the button fills that folder with the Bramblewood books below, every document
 labelled *SAMPLE — FICTIONAL COMPANY*, with a progress bar, and reloads into Home when done. It only ever goes into an empty
 folder, and deleting the Accnomos folder in OneDrive removes it. (`tools/seed_demo.md` does the same from the command line
 for a throwaway account.) Don't load it into the account used for this script (it leaves 25 documents in `00 Inbox`).
-What those books show is in [the table at the end](#what-the-judge-account-shows).
+What those books show is in [the table at the end](#what-the-sample-account-shows).
 
 ## Script
 
@@ -69,12 +68,12 @@ Step numbers are the `test.step` names in `apps/web/e2e/demo.spec.ts`; the still
 | 5 | 1:10 | The card *Novex Office Supplies Ltd · £51.90* appears | Point at *Read by the local open-weights model on your machine*, *2 Nov 2026*, *GB 882431902 ✓*, *£43.25 · £8.65 · £51.90*, the *Why: 2 lines, totals add up (43.25 + 8.65 = 51.90) …* line, and the teal line *Verifier agrees · all 6 fields match — … · checks by code: 12 of 12 passed* (12 in the dry run). "A second reading, with a different prompt, never saw the first answer. Code compares six fields; a mismatch would land in *Needs a look* with both values." Click the receipt: if the photo was cropped (a *Cropped* badge), the original and *What was read* sit side by side; a flat image says *Read as it arrived: not cropped.* **Close** | "Second reading unavailable": it is a warning, not a pass, and the proposal waits for you: say that is the safety design. A mismatch: show both values, then approve anyway |
 | 6 | 1:30 | Tick **Always do this for Novex Office Supplies Ltd**, press **Approve (post to books)** (on a phone just **Approve**) → *Approved · Autopilot will do this for Novex Office Supplies Ltd next time · U to undo* | "A human approves. The ledger event is immutable and says who approved. Autopilot is off at L1; at L2 only receipts matching a rule I saved post alone, with **Undo**, which adds a reversing entry." | Approve errors: reload Review (the proposal is saved); if still stuck, show the card and say the post is one ledger file |
 | 7 | 1:45 | **VAT return**: the picker's top row reads **Oct–Dec 2026**, an *Open* chip and *current period · 1 entry*; the return *Your return · Oct–Dec 2026 (current period)*; point at the boxes | "Nine boxes by plain code from the entries I approved, for the current period by my stagger. **Box 4 is £8.65**, the VAT on that receipt; **Box 7 is £43**, whole pounds. The model never touches a VAT number." (Box 4 is *VAT reclaimed on purchases*, Box 7 *Total purchases excluding VAT*; under the table *£8.65 to reclaim*.) Then pick **Jul–Sep 2026**: zero on a fresh account. Switch back | Figures differ from the above: other entries exist in the quarter; say "plus the earlier ones" and read the live numbers. Picker missing: the runtime is down; use the Ask fallback below |
-| 8 | 2:10 | **Connect to HMRC (sandbox)** → sign in as the test user → enter the `vrn` → **Show obligations** → pick one → read the confirmation card → tick the declaration → **Submit to HMRC (sandbox)** (signed in, the sample mock-up is not shown) | "Through our relay, which holds only HMRC's client secret and adds the fraud-prevention headers. Nothing is sent until I make the legal declaration. This is HMRC's **sandbox**; we do not file for real." | **This step has never been run end to end in a browser, and the dry run skips it** (test mode has no relay and no HMRC). On any error stop at the confirmation card (it shows the body and the declaration), then show `pytest -q` in `services/hmrc-relay` (119 passing, HMRC mocked) and `docs/HMRC.md`. Say plainly that the live submit is unverified |
+| 8 | 2:10 | On **VAT return**: *Submit to HMRC* is greyed out; under **File it yourself: VAT bridging file** press **Download XLSX** | "HMRC has to approve us before we can send returns. Until then this file goes into bridging software, so the figures stay digitally linked." | The download fails: use **Save XLSX to 07 Reports** and open it from Files |
 | 9 | 2:40 | **Files → Rebuild Books.xlsx** (*Books.xlsx rebuilt from your ledger events · …*) → **Open** on the `Books.xlsx` row | "For your accountant, a spreadsheet generated from the same events. It is a read-only copy." | Excel will not open it from OneDrive (never checked there): show the sheet list from `docs/ARCHITECTURE.md` and move on |
 | 10 | 2:50 | **Ask**: type "How much VAT have I reclaimed this quarter?" | "Words from the model, numbers from code." Under the answer the figures read **VAT reclaimed (Box 4) £8.65** for the period picked on *VAT return*, with the file chip `_System/Ledger/events/2026-11/` it used and *Numbers by code · explanation by …*. "If the model quotes a figure that is not in your books, we replace the answer with the facts." | Plain facts answer: good, say that is the grounding guard working. Error: check the AI setting; the mic works on the live server (the speech-to-text model, run live 4 Nov 2026), but type if the room is noisy |
 | 11 | 3:05 | Still on **Ask**: type "send a £100 invoice to JM Trading". The card *Proposed · Invoice · needs your OK*: *JM Trading Ltd · emailed to …*, *Work £100.00*, *20% on £100.00 £20.00*, *Due 4 December 2026 £120.00*, *Create the invoice and email it to …?* | "An instruction gets a card, not an action. The model only copied my words; code found the customer, priced it in pence, added the VAT and the due date from my terms. Nothing is created or sent yet." | *Which customer did you mean?*: pick **JM Trading Ltd**. No VAT on the card: the invoice profile has no VAT number (set-up step 3); say so and carry on |
 | 12 | 3:20 | Press **Approve** → *✓ Invoice INV-0001 for £120.00 sent to …* | "Approved once: it is in the audit log, and approving again would not send a second one." | *saved as a draft but not sent* (no *Mail.Send* yet): say so, open **Invoices** and send it there. An approval that stopped halfway: the card says to give it 10 minutes and check Invoices; once it says the approval did not finish, check Invoices, **Reject**, and ask again only if the invoice is not there |
-| 13 | 3:35 | **Android** (device or mirrored screen): **Review** lists proposals from the same folder, **VAT** shows the nine boxes (calendar quarters: the phone sends no stagger), camera icon *Photograph a receipt* | "Same runtime, same folder: the phone captures, reviews, asks and files the VAT return (HMRC sandbox, in the demo too, with a test user made for it)." | Sign-in fails ("signature not registered"): show the signed-out sample Review and 9-box VAT, and say a release build's signature still has to be registered with Microsoft. The Flutter app is analysed and unit-tested (`flutter test`, 248 tests) but has never been run on a real phone: keep claims to what is on screen. The dry run skips this row; its 390 px run of the web app (`*-phone.png`) is the other fallback |
+| 13 | 3:35 | **Android** (device or mirrored screen): **Review** lists proposals from the same folder, **VAT** shows the nine boxes (calendar quarters: the phone sends no stagger), camera icon *Photograph a receipt* | "Same runtime, same folder: the phone captures, reviews, asks and shows the VAT return." | Sign-in fails ("signature not registered"): show the signed-out sample Review and 9-box VAT, and say a release build's signature still has to be registered with Microsoft. The Flutter app is analysed and unit-tested (`flutter test`, 248 tests) but has never been run on a real phone: keep claims to what is on screen. The dry run skips this row; its 390 px run of the web app (`*-phone.png`) is the other fallback |
 | 14 | 3:50 | Back to **Home**: *Owed to you £120 · 1 unpaid sale*; *Deadlines* *VAT period Oct–Dec 2026 ends · Box 5 £11.35 to pay (so far)*; *Recent activity* *Invoice sent · INV-0001* | "AI proposes, you approve, code calculates." | n/a |
 
 ## Other things that can go wrong
@@ -85,13 +84,13 @@ Step numbers are the `test.step` names in `apps/web/e2e/demo.spec.ts`; the still
 | Stagger changed to 2 or 3 | The current period on 4 Nov becomes Nov–Jan (2) or Sep–Nov (3); both include 2 Nov, so Box 4 and Box 7 are unchanged, but the picker label differs |
 | Verifier or scan disagrees with the numbers above | Do not edit the figures; show *Needs a look* with both readings |
 
-## What the judge account shows
+## What the sample account shows
 
-A judge's own account after **Load sample books**, or the **second** throwaway account filled by `tools/seed_demo.py`
+Any account after **Load sample books**, or the **second** throwaway account filled by `tools/seed_demo.py`
 (the same books either way; not the account used for the script above, and never the account in the video). Fictional *Bramblewood Joinery Ltd*, Apr–Sep 2026, VAT quarterly on stagger 1; every document,
 invoice and statement says *SAMPLE — FICTIONAL COMPANY*. Figures are for a seed run in Oct–Dec 2026, from the fake-OneDrive
 run in `services/runtime/tests/test_seed_demo.py` (and `test_sample_books.py` for the button); neither has **yet been run
-against a real OneDrive**, so load it once on a throwaway account and open each page before judges arrive. Full detail: `tools/seed_demo.md` §3.
+against a real OneDrive**, so load it once on a throwaway account and open each page before a demonstration. Full detail: `tools/seed_demo.md` §3.
 
 | Page | What to look at |
 |---|---|

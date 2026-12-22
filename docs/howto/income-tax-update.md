@@ -8,10 +8,10 @@ Making Tax Digital for Income Tax is mandatory from 6 April 2026 for
 qualifying income over £50,000, from 6 April 2027 over £30,000 and from
 6 April 2028 over £20,000. HMRC has no web form and no free software for
 quarterly updates: they go through HMRC-recognised MTD software or bridging
-software. Filing to HMRC from Accnomos is planned; HMRC isn't issuing
-production credentials for new 2026-27 quarterly-update products, so
+software. Filing to HMRC from Accnomos is planned; HMRC has paused approving
+new software for it, so **Send quarterly update to HMRC** is greyed out and
 Accnomos gives you the figures as files to upload (**File it yourself**,
-below), and the Connect to HMRC card only practises on HMRC's sandbox.
+below).
 
 1. Open **Settings › Business** (`/settings`) and switch on **I am
    self-employed**. Landlords also tick **I let property (landlord mode)**
@@ -26,23 +26,16 @@ below), and the Connect to HMRC card only practises on HMRC's sandbox.
    ![Property for 2026 to 2027: Your properties with Add a property open, the name, postcode, how it is let and who owns it, Furnished and Holiday let, and Add property.](img/income-tax-update-2.png)
    If this goes wrong: rent is missing from a property, so check the bank
    line or receipt is approved and tagged to it.
-3. Open **Self-employment** (`/self-employment`). To file for real, go to
-   **File it yourself** below. To practise, press **Connect to HMRC for Income
-   Tax (sandbox)** and sign in with an HMRC sandbox test user to see its
-   obligations (this card is not shown once the server files VAT to HMRC's
-   live service).
-   ![Self-employment (MTD Income Tax): Making Tax Digital for Income Tax, Sandbox · test data only, and the Connect to HMRC for Income Tax (sandbox) button outlined.](img/income-tax-update-3.png)
-   If this goes wrong: the connection asks for a live account, so stop: this
-   flow works in HMRC's sandbox only.
+3. Open **Self-employment** (`/self-employment`) and go to **File it
+   yourself**.
+   ![Self-employment: File it yourself, with the quarterly update figures to download.](img/income-tax-update-3.png)
 4. Check the period's turnover and expense boxes. Each figure is worked out
    by code from your approved entries and opens the ledger lines behind it.
    If this goes wrong: a box misses a payment, so check the accounting basis
    in **Settings › Business**: cash counts payments, traditional counts
    invoices.
-5. Tick to confirm and send the cumulative period summary. The receipt is
-   saved in your books folder.
-6. Read HMRC's tax calculation as HMRC's figures: anything HMRC leaves out
-   shows as a dash, nothing is estimated in its place.
+5. Download the quarter's file and upload it to HMRC-recognised MTD software
+   or bridging software, which sends it to HMRC.
 
 ## File it yourself
 

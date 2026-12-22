@@ -1,8 +1,6 @@
 import Link from "next/link";
-import EarlyAccessForm from "@/components/early-access/EarlyAccessForm";
-import Prelaunch from "@/components/Prelaunch";
 import { GUIDES, GUIDES_URL } from "@/lib/howto-guides";
-import { LAUNCH, NOTIFY_HREF, PRELAUNCH_IN_BUILD, SUBMISSION_MODE } from "@/lib/public-site";
+import { LIVE_PAYPAL } from "@/lib/live-features";
 import { BrowserFrame, PhoneFrame, Shot } from "./Marks";
 import AskLink from "./AskLink";
 import DemoLink from "./DemoLink";
@@ -28,7 +26,7 @@ const AUDIENCES = [
   },
   {
     title: "Landlords",
-    body: "Rent, letting-agent statements and property bills in the same approve-first books, with the UK property income figures for each property worked out by code. The HMRC connection is sandbox only.",
+    body: "Rent, letting-agent statements and property bills in the same approve-first books, with the UK property income figures for each property worked out by code.",
   },
   {
     title: "Personal finances",
@@ -48,7 +46,7 @@ const STEPS = [
   },
   {
     title: "You approve",
-    body: "Each proposal waits in Review. Approve, edit or reject. Nothing posts on its own.",
+    body: "Each proposal waits in Review. Approve, edit or reject. Set an Autopilot rule for a supplier you trust, if you want one.",
   },
   {
     title: "VAT and records, ready",
@@ -68,17 +66,17 @@ const BLOCK = {
   },
   bank: {
     title: "Bank lines, matched and coded",
-    body: "Import a bank statement as a CSV file and see each line matched to entries already in your books. Confirm the matches and deal with the rest one by one.",
+    body: "Import a bank statement as a CSV or PDF file and see each line matched to entries already in your books. Confirm the matches and deal with the rest one by one.",
     example: "A fictional £240 payment to Brightfix Electrical Ltd matches the bill for the same amount dated four days earlier.",
   },
   vat: {
     title: "VAT boxes, worked out by code",
-    body: "Your nine VAT boxes are calculated by code from approved entries, not typed by hand. Download them as a bridging file to file through your bridging software, or practise the HMRC flow on the sandbox.",
+    body: "Your nine VAT boxes are calculated by code from approved entries, not typed by hand. Download them as a bridging file to file through HMRC-recognised bridging software.",
     example: "A fictional quarter for Harthill Bakery Ltd shows £1,240 in Box 1 and £310 in Box 4.",
   },
   itsa: {
     title: "Income Tax for the self-employed",
-    body: "If you are self-employed, quarterly Income Tax figures are worked out from your approved entries, with the ledger lines behind each box. The HMRC connection here is sandbox only.",
+    body: "If you are self-employed, quarterly Income Tax figures are worked out from your approved entries, with the ledger lines behind each box, ready to use in MTD software or your Self Assessment return.",
     example: "A fictional sole trader, Emma Hughes, sees £18,400 of turnover for the period to 5 July with each line traceable.",
   },
   payroll: {
@@ -99,7 +97,7 @@ const BLOCK = {
   },
   paypal: {
     title: "PayPal, in the same approve-first books",
-    body: "Put a PayPal pay link on your invoices, then Sync PayPal: each sale, purchase and fee is proposed with its journal, you choose the VAT on a sale with no invoice, and the PayPal balance is tied out against your books. Tried with PayPal's sandbox; nothing posts until you approve it.",
+    body: "Put a PayPal pay link on your invoices, then Sync PayPal: each sale, purchase and fee is proposed with its journal, you choose the VAT on a sale with no invoice, and the PayPal balance is tied out against your books. Nothing from PayPal posts until you approve it.",
     example:
       "A fictional customer pays a £372.00 invoice through its PayPal link; the payment and PayPal's £11.09 fee wait on Invoices until you tap Approve.",
   },
@@ -107,6 +105,16 @@ const BLOCK = {
     title: "Supplier bills paid through PayPal",
     body: "Approve a bill now and it is paid from your PayPal on its due date, only if nothing about it changed. Upcoming payments go in your calendar, a dispute's evidence is built from your books, and one switch stops every automatic payment.",
     example: "A fictional £51.90 bill from Novex Office Supplies Ltd, approved today, is paid on 12 November, the day it falls due.",
+  },
+  invoices: {
+    title: "Quotes and invoices, sent and chased",
+    body: "Make a quote or invoice with your own logo, check the PDF, and send it from your own mailbox. Add your PayPal.me link so customers can pay online, and see who is late.",
+    example: "A fictional £372.00 invoice to Hartwell Property Maintenance goes out as a PDF and shows as overdue a day after its due date.",
+  },
+  jobs: {
+    title: "Jobs, timesheets and mileage",
+    body: "Log hours and materials against a job, turn them into an invoice, and keep a mileage log that works out the HMRC approved allowance.",
+    example: "A fictional joiner logs 7.5 hours and £86 of timber to the Elm Road job, then invoices both.",
   },
   oneDrive: {
     title: "Your books live in OneDrive",
@@ -126,7 +134,7 @@ function BlockText({ block }: { block: Block }) {
   );
 }
 
-/** COPY.md's ten questions; answers 1 and 10 corrected (REVIEW.md). The last two are pre-launch build only. */
+/** The questions people ask before they sign up. */
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: "How much does it cost?",
@@ -144,19 +152,19 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Does it file to HMRC?",
-    a: "The HMRC connection in the product today is sandbox only, for VAT and for self-employed Income Tax. It is there to practise the full flow, not to file a live return. HMRC has closed production access for new Income Tax quarterly-update products for the 2026-27 tax year, so live Income Tax filing from Accnomos cannot start before the 2027-28 year; live VAT filing needs a separate HMRC production application. Filing to HMRC from Accnomos is planned. Until then, File it yourself gives you the VAT return as a bridging file to upload to HMRC-recognised bridging software, the Income Tax quarterly figures for MTD software, and your Self Assessment self-employment pages box by box.",
+    a: "Not directly. The Submit to HMRC button is greyed out, for VAT and for Income Tax. Accnomos works out the figures and File it yourself gives you the VAT return as a bridging file to upload to HMRC-recognised bridging software, the Income Tax quarterly figures for MTD software, and your Self Assessment self-employment pages box by box.",
   },
   {
     q: "Can I use it outside the UK?",
-    a: "Yes. Choose your country when you set up: you say whether you charge VAT, GST or sales tax and at what rate, and your books are kept in your own currency. Bookkeeping, Review, invoices, reports and CSV exports work the same; HMRC filing, payroll and Making Tax Digital are UK only and stay hidden.",
+    a: "Yes. Choose your country when you set up: you say whether you charge VAT, GST or sales tax and at what rate, and your books are kept in your own currency. Bookkeeping, Review, invoices, reports and CSV exports work the same; VAT returns, payroll and Making Tax Digital are UK only and stay hidden.",
   },
   {
     q: "Which banks are covered?",
-    a: "You import bank statements as CSV files. Barclays, Starling, Tide and Monzo style layouts are read, along with HSBC and Lloyds style paid-in and paid-out columns.",
+    a: "You import bank statements as CSV or PDF files. In CSV, Barclays, Starling, Tide and Monzo style layouts are read, along with HSBC and Lloyds style paid-in and paid-out columns.",
   },
   {
     q: "Can I use it on my phone?",
-    a: "There is an Android app with capture, Review, Ask, VAT and reports. Everyday admin such as bank uploads and detailed settings stays on the web.",
+    a: "There is an Android app with capture, Review, Ask, VAT and reports. Everyday admin such as reconciling and detailed settings stays on the web.",
   },
   {
     q: "Can I switch from Xero or QuickBooks?",
@@ -181,7 +189,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "What can the AI get wrong?",
-    a: "It can misread a total, a date or a VAT number, most often on crumpled photos or faint print. That is why every reading is checked by code and waits for your approval before it posts.",
+    a: "It can misread a total, a date or a VAT number, most often on crumpled photos or faint print. That is why every reading is checked by code and waits for your approval, unless you have set an Autopilot rule for that supplier.",
   },
   {
     q: "How do I stop?",
@@ -191,18 +199,6 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: "Is my data used to train models?",
     a: "We do not use your documents to train models: they are read to keep your books, and nothing else. When your server uses an API key, the document goes to that model provider under its own terms.",
   },
-  ...(SUBMISSION_MODE
-    ? []
-    : [
-        {
-          q: "When can I use it for my own business?",
-          a: `The public launch is ${LAUNCH}. You can try the demo with the sample books now.`,
-        },
-        {
-          q: "Is there an iPhone app?",
-          a: "Not yet: the iPhone app is coming soon. There is an Android app today, and the web app works in an iPhone's browser.",
-        },
-      ]),
 ];
 
 /**
@@ -246,40 +242,17 @@ export default function Landing() {
       <Pricing />
       <Guides />
       <Faq />
-      {/* The pre-launch build keeps its own early-list form (never in a submission build); the submission build points to the free trial instead. */}
-      {PRELAUNCH_IN_BUILD && (
-        <div id="join" className="mx-auto max-w-3xl scroll-mt-20 px-4 pb-16 sm:px-6">
-          <Prelaunch>
-            <EarlyAccessForm source="/" />
-          </Prelaunch>
-        </div>
-      )}
       <Closing />
     </>
   );
 }
 
-/**
- * The calls to action. Submission build: "Try the demo" (the company), "Try the personal demo" (a household's own
- * money) and "Sign in with Microsoft", with "Join the waiting list"
- * (the sign-up near the end of the page) between them in the hero. Pre-launch build: "get notified" by e-mail first,
- * the demo second (sign-in moves to the menu's "Early access / testers").
- */
+/** The calls to action: the demo, the personal demo, the free trial (`join`) and signing in. */
 function CtaPair({ dark = false, join = false }: { dark?: boolean; join?: boolean }) {
   const primary = "rounded-xl bg-brass px-5 py-3 text-base font-extrabold text-ink hover:bg-brass-light";
   const secondary = `rounded-xl border-2 px-5 py-[10px] text-base font-extrabold ${
     dark ? "border-ground/40 text-ground hover:border-ground" : "border-teal-dark text-teal-dark hover:bg-teal-tint"
   }`;
-  if (!SUBMISSION_MODE) {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <a href={NOTIFY_HREF} className={primary}>
-          Launching {LAUNCH} — get notified
-        </a>
-        <DemoLink className={secondary} />
-      </div>
-    );
-  }
   return (
     <div className="flex flex-wrap items-center gap-3">
       <DemoLink className={primary} />
@@ -298,14 +271,13 @@ function CtaPair({ dark = false, join = false }: { dark?: boolean; join?: boolea
   );
 }
 
-/** Which apps exist. Submission build: only what is there; pre-launch build: the iPhone app as coming soon. */
+/** Which apps exist. */
 function AppChips({ dark }: { dark: boolean }) {
   const solid = dark ? "bg-white/10 text-ground" : "bg-ink text-ground";
   const quiet = dark ? "border border-white/25 text-ground/80" : "border border-ink/25 text-muted";
   return (
     <ul aria-label="Apps" className="flex flex-wrap gap-2 text-sm font-bold">
       <li className={`rounded-full px-3 py-1 ${solid}`}>Available on Android</li>
-      {!SUBMISSION_MODE && <li className={`rounded-full px-3 py-1 ${quiet}`}>iPhone app: coming soon</li>}
       <li className={`rounded-full px-3 py-1 ${quiet}`}>Web, in any browser</li>
     </ul>
   );
@@ -323,7 +295,7 @@ function Hero() {
             Bookkeeping you only have to check
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ground/85">
-            The AI reads each document and proposes an entry. Nothing posts until you approve it.
+            The AI reads each document and proposes an entry. You approve it, change it or reject it.
           </p>
           <div className="mt-5">
             <AppChips dark />
@@ -332,7 +304,7 @@ function Hero() {
             <CtaPair dark join />
           </div>
           <p className="mt-4 text-sm text-ground/70">
-            The demo uses fictional sample books and needs no sign-in. HMRC contact is sandbox only.
+            The demo uses fictional sample books and needs no sign-in.
           </p>
         </div>
 
@@ -425,7 +397,7 @@ function Process() {
         </div>
         <p className="mt-8 text-[15px]">
           <Link href="/how-it-works" className="font-bold text-teal-dark underline underline-offset-2 hover:text-teal">
-            Read how each feature works, and what is not verified yet
+            Read how each feature works
           </Link>
         </p>
       </div>
@@ -434,7 +406,8 @@ function Process() {
 }
 
 function Features() {
-  const blocks = [BLOCK.receipts, BLOCK.bank, BLOCK.paypal, BLOCK.billpay, BLOCK.payroll, BLOCK.monthEnd];
+  const online = LIVE_PAYPAL ? [BLOCK.paypal, BLOCK.billpay] : [BLOCK.invoices, BLOCK.jobs];
+  const blocks = [BLOCK.receipts, BLOCK.bank, ...online, BLOCK.payroll, BLOCK.monthEnd];
   return (
     <section id="features" aria-labelledby="features-title" className="scroll-mt-20 border-t border-border bg-white py-20">
       <div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2">
@@ -442,7 +415,7 @@ function Features() {
           <SectionHead
             id="features-title"
             title="The rest of the books, in the same place"
-            lead="Receipts, the bank, PayPal, pay runs and month-end, all from the same approved entries."
+            lead={`Receipts, the bank, ${LIVE_PAYPAL ? "PayPal" : "invoices"}, pay runs and month-end, all from the same approved entries.`}
           />
           <ul className="mt-8 grid gap-x-8 gap-y-7 sm:grid-cols-2">
             {blocks.map((b) => (
@@ -486,7 +459,7 @@ function AskAndActions() {
           <SectionHead id="ask-title" title={BLOCK.voice.title} lead={BLOCK.voice.body} />
           <p className="mt-4 text-[15px] leading-relaxed text-muted">Example: {BLOCK.voice.example}</p>
           <p className="mt-4 text-sm text-muted">
-            Spoken questions are turned into text by a speech-to-text model; it is used live, and measured on synthetic recordings only.
+            Spoken questions are turned into text on our own server, and the recording is not kept.
           </p>
         </div>
       </div>
@@ -583,11 +556,7 @@ function Pricing() {
         <SectionHead
           id="pricing-title"
           title="Pricing"
-          lead={
-            SUBMISSION_MODE
-              ? "Start with a 3-month free trial, no card needed. Then Starter is £10, Comprehensive £20 and Ultimate £50 a month ex VAT, with your own AI allowed on every plan. The demo needs no account and no card."
-              : "Start with a 3-month free trial, no card needed. The demo needs no account and no card."
-          }
+          lead="Start with a 3-month free trial, no card needed. Then Starter is £10, Comprehensive £20 and Ultimate £50 a month ex VAT, with your own AI allowed on every plan. The demo needs no account and no card."
         />
         <CtaPair join />
       </div>
@@ -610,11 +579,7 @@ function Android() {
           </div>
           <ul className="mt-6 space-y-3 text-[15px] leading-relaxed">
             <li>Home, Review, Ask, VAT, and a More tab with files, contacts, invoices, bank, reports and the audit trail.</li>
-            <li>Bank CSV upload, reconciling and HMRC filing stay on the web.</li>
-            <li className="text-muted">
-              Automated tests run on every change. The app has run on one real phone (the owner&rsquo;s) and on the emulator,
-              not on other phones yet. A build has been submitted to Google Play and is in Google&rsquo;s review.
-            </li>
+            <li>Reconciling and detailed settings stay on the web.</li>
           </ul>
         </div>
         <figure>
@@ -679,7 +644,7 @@ function YourData() {
 
 /** How-to guides: the featured guides from docs/howto as cards, each with a screenshot from the guide (sample books). */
 function Guides() {
-  const featured = GUIDES.filter((g) => g.featured);
+  const featured = GUIDES.filter((g) => g.featured).slice(0, 6);
   const link = "font-bold text-teal-dark underline underline-offset-2 hover:text-teal";
   return (
     <section id="guides" aria-labelledby="guides-title" className="scroll-mt-20 border-t border-border bg-ground py-20">

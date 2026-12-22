@@ -13,7 +13,7 @@ test("Email intake: add a Microsoft mailbox, check both, set its folder and send
   // The signed-in mailbox is always there; Gmail and (for a personal account) shared mailboxes are not offered.
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list.getByRole("listitem", { name: "sam@sambuilds.example" })).toContainText("Signed-in account");
-  // The submission build (the e2e default) names nothing "coming soon" (e2e/submission-mode.spec.ts).
+  // Nothing is named "coming soon" (e2e/public-wording.spec.ts).
   await expect(section.getByRole("button", { name: /Gmail/ })).toHaveCount(0);
   await expect(section).toContainText("Gmail needs a Google Cloud app");
   await expect(section.getByRole("button", { name: "Add shared mailbox" })).toBeDisabled();
@@ -60,7 +60,7 @@ test("Email intake: add a Microsoft mailbox, check both, set its folder and send
   await section.getByRole("button", { name: `Remove ${LINKED}` }).click();
   await expect(section.getByRole("status")).toContainText(`${LINKED} removed`);
   await expect(list.getByRole("listitem")).toHaveCount(1);
-  expect(await page.evaluate(() => window.localStorage.getItem("msal.accnomos-test.linked"))).toBe("[]");
+  expect(await page.evaluate(() => window.localStorage.getItem("msal.accnomos-test.linked"))).toBeNull();
   expect((await runtime.files()).filter((f) => f.startsWith("00 Inbox/"))).toHaveLength(4);
 });
 

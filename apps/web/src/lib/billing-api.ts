@@ -7,6 +7,7 @@
  */
 import type { AccountInfo } from "@azure/msal-browser";
 import { RUNTIME_URL } from "./ai-config";
+import type { PaidProvider } from "./payments";
 import { runtimeCall, runtimeHeaders } from "./runtime";
 import type { BillingInterval, CancelResult, RedeemResult, RtAccount, RtAccountAnswer, RtPlan } from "./billing";
 import {
@@ -56,7 +57,7 @@ export const billingApi = {
   account: (a: AccountInfo) => rt<RtAccountAnswer>(a, "/account"),
   /** PATCH /account {analytics_opt_out}: Settings › Privacy. */
   setAnalyticsOptOut: (a: AccountInfo, optOut: boolean) => rt<RtAccount>(a, "/account", { method: "PATCH", body: { analytics_opt_out: optOut } }),
-  checkout: (a: AccountInfo, body: { plan_code: string; interval: BillingInterval; promo_code?: string }) =>
+  checkout: (a: AccountInfo, body: { plan_code: string; interval: BillingInterval; promo_code?: string; provider?: PaidProvider }) =>
     rt<{ url: string }>(a, "/billing/checkout", { method: "POST", body }),
   portal: (a: AccountInfo) => rt<{ url: string }>(a, "/billing/portal", { method: "POST" }),
   /** PayPal: a plan revision the buyer approves at PayPal; Stripe: its billing portal. */
@@ -65,7 +66,8 @@ export const billingApi = {
   /** Stops renewing; the plan runs to the end of the time paid for. */
   cancel: (a: AccountInfo) => rt<CancelResult>(a, "/billing/cancel", { method: "POST" }),
   redeem: (a: AccountInfo, code: string) => rt<RedeemResult>(a, "/billing/redeem", { method: "POST", body: { code } }),
-  topup: (a: AccountInfo) => rt<{ url: string }>(a, "/billing/topup", { method: "POST" }),
+  topup: (a: AccountInfo, provider?: PaidProvider) =>
+    rt<{ url: string }>(a, "/billing/topup", { method: "POST", ...(provider ? { body: { provider } } : {}) }),
 };
 
 export const supportApi = {
@@ -105,6 +107,8 @@ export const adminApi = {
   patchCode: async (a: AccountInfo, code: string, body: CodePatch) =>
     readCode(await rt<unknown>(a, `/admin/codes/${encodeURIComponent(code)}`, { method: "PATCH", body })),
   plans: async (a: AccountInfo) => readPlans(await rt<unknown>(a, "/admin/plans")),
+  /** Makes the Stripe product and prices for every plan that has none; doing it again makes nothing. */
+  syncStripePrices: (a: AccountInfo) => rt<{ ok: boolean; created: Record<string, unknown> }>(a, "/admin/plans/sync-stripe", { method: "POST" }),
   patchPlan: async (a: AccountInfo, code: string, body: PlanPatch) =>
     readPlan(await rt<unknown>(a, `/admin/plans/${encodeURIComponent(code)}`, { method: "PATCH", body })),
   analytics: async (a: AccountInfo, p: { from?: string; to?: string } = {}) => readAnalytics(await rt<unknown>(a, `/admin/analytics${q(p)}`)),

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { WEB_URL } from "./env.mjs";
-import { expect, pickVatPeriod, test, TODAY } from "./fixtures";
+import { expect, hmrcSandbox, pickVatPeriod, test, TODAY } from "./fixtures";
 import { routeSandboxRelay, SANDBOX_RECEIPT, SANDBOX_USER } from "./sandbox-relay";
 
 // The demo sandbox (services/runtime/app/demo.py, src/lib/demo.ts): the whole app on the sample books with no
@@ -16,6 +16,7 @@ test.describe.configure({ mode: "serial" }); // one seed for both tests
 
 test("Try the demo from the landing: review and approve a receipt, the VAT return, reset, leave", async ({ page }) => {
   test.setTimeout(SEED_WAIT + 120_000);
+  await hmrcSandbox(page); // the sandbox filing flow, which a visitor sees greyed out (hmrc.spec.ts)
   await page.clock.install({ time: TODAY });
   await page.goto("/");
   // One click on the landing page's "Try the demo" (DemoLink.tsx): a sandbox, opened on the demo guide.
@@ -98,24 +99,15 @@ test("Try the demo from the landing: review and approve a receipt, the VAT retur
   await expect(bar(page)).toHaveCount(0);
 });
 
-test("/demo: a short guide that starts a demo in one click; /judges keeps the judges' notes", async ({ page }) => {
+test("/demo: a short guide that starts a demo in one click", async ({ page }) => {
   test.setTimeout(SEED_WAIT + 60_000);
   await page.clock.install({ time: TODAY });
   await page.goto("/demo");
   await expect(page.getByRole("heading", { name: "Your demo of Accnomos" })).toBeVisible();
   const steps = page.getByRole("region", { name: "What to try" }).getByRole("listitem");
-  await expect(steps).toHaveText([/receipt/, /Approve/, /Ask/, /invoice/, /bank/, /VAT return/, /goal/, /Reports and contacts/]);
+  await expect(steps).toHaveText([/receipt/, /Approve/, /Ask/, /invoice/, /PayPal/, /bank/, /VAT return/, /goal/, /Reports and contacts/]);
   await expect(page.getByRole("main")).toContainText("reset after 2 hours");
-  await expect(page.getByRole("main")).toContainText("No real tax is filed");
   await expect(page.getByRole("main")).toContainText("Sign in with Microsoft and Accnomos sets up real books in a folder in your own OneDrive");
-  await expect(page.getByRole("main")).not.toContainText(/judg/i); // written for the owner, not the hackathon
-
-  // The judges' notes: a footer link, the same Start buttons, the tour one link away.
-  await page.goto("/judges");
-  await expect(page.getByRole("heading", { name: "Try Accnomos in one click" })).toBeVisible();
-  await expect(page.getByRole("main")).toContainText("This sandbox is specially for testing");
-  await expect(page.getByRole("main").getByRole("link", { name: "the demo guide" })).toHaveAttribute("href", "/demo");
-  await expect(page.getByRole("main").getByRole("link", { name: "README › Try it" })).toHaveAttribute("href", /#try-it$/);
 
   await page.goto("/demo");
   await page.getByRole("button", { name: "Start the demo" }).click();
@@ -160,6 +152,7 @@ test("demo sandbox: Add a receipt reads only the upload, with progress, a type t
 });
 
 test("no HMRC sandbox for the relay: the demo falls back to simulated, says why, and never claims the sandbox", async ({ page }) => {
+  await hmrcSandbox(page);
   test.setTimeout(SEED_WAIT + 60_000);
   await page.clock.install({ time: TODAY });
   await page.goto("/demo");

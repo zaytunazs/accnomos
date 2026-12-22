@@ -8,7 +8,7 @@ section shows the phone.
 Every screenshot comes from the demo sandbox's fictional sample books: the
 company demo (Bramblewood Joinery Ltd, labelled SAMPLE — FICTIONAL COMPANY) and
 the personal demo (the Harrison household, labelled SAMPLE — FICTIONAL
-HOUSEHOLD). HMRC and PayPal contact is sandbox only. How the pictures are made is in
+HOUSEHOLD). PayPal contact is sandbox only, and nothing goes to HMRC. How the pictures are made is in
 [img/SHOTS.md](img/SHOTS.md).
 
 ## Getting started

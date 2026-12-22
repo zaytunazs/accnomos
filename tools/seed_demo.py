@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fill a throwaway OneDrive with the fictional company's books, for a judge to click through.
+"""Fill a throwaway OneDrive with the fictional company's books, to click through.
 
     python tools/seed_demo.py --business "Bramblewood Joinery Ltd" --dry-run    # print the plan, touch nothing
     python tools/seed_demo.py --business "Bramblewood Joinery Ltd"              # asks for a Graph token
@@ -20,7 +20,7 @@ nothing here writes JSON by hand. What it posts (stagger 1, run in Oct-Dec 2026;
   Autopilot posts the second bill of each of six energy suppliers), one mileage claim and six sales invoices.
   14 posted by code for an action: five payments (one an overpayment, one part payment, one exact bank match turned
   into a payment, one bill paid from Contacts), credit note CN-0001, and eight statement lines coded by two bank rules.
-* 25 more documents left in "00 Inbox", dated in the current period, for the judge to scan; two of them will land
+* 25 more documents left in "00 Inbox", dated in the current period, to scan; two of them will land
   in "Needs a look" (an EUR invoice and a malformed VAT number).
 * Before any of that, four suppliers marked "not VAT-registered" in the contacts: their receipts over £250 charge no
   VAT and show no VAT number, which for a supplier the books don't know means "Is <supplier> VAT-registered?".

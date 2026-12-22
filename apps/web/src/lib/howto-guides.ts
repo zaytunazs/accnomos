@@ -1,3 +1,5 @@
+import { LIVE_PAYPAL } from "./live-features";
+
 /**
  * The how-to guides in docs/howto/ (read on GitHub), shared by the landing page and How it works. Each thumbnail is a
  * screenshot from the guide, from the demo sandbox's fictional sample books, saved as public/howto/<file>.webp
@@ -18,7 +20,7 @@ export interface HowtoGuide {
   featured?: boolean;
 }
 
-export const GUIDES: HowtoGuide[] = [
+const ALL_GUIDES: HowtoGuide[] = [
   {
     file: "connect-books",
     title: "Try the demo or connect your books",
@@ -30,7 +32,7 @@ export const GUIDES: HowtoGuide[] = [
   {
     file: "review-approve",
     title: "Review and approve",
-    summary: "Check each reading against the document, then approve, edit or reject. Nothing posts on its own.",
+    summary: "Check each reading against the document, then approve, edit or reject. Each one waits for you.",
     who: "Clearing the Review queue",
     alt: "Review: a proposed entry for a fictional supplier with the checks, the second reading and the Approve button.",
     featured: true,
@@ -38,7 +40,7 @@ export const GUIDES: HowtoGuide[] = [
   {
     file: "vat-return",
     title: "Do a VAT return",
-    summary: "Nine boxes worked out by code, checked against the entries, then a bridging file to upload, or the sandbox HMRC flow.",
+    summary: "Nine boxes worked out by code, checked against the entries, then a bridging file to upload.",
     who: "VAT-registered and filing through MTD",
     alt: "The VAT return for Jul–Sep 2026 with the nine boxes and the number of entries behind each.",
     featured: true,
@@ -57,14 +59,14 @@ export const GUIDES: HowtoGuide[] = [
     summary: "Savings, spending limits and sales targets, measured against your own books.",
     who: "Anyone with a target for the business or the household",
     alt: "Goals & progress: three fictional goals, each with its progress bar and whether it is on track.",
-      },
+  },
   {
     file: "calendar",
     title: "Calendar and deadlines",
     summary: "Put tax deadlines in your Outlook calendar, one at a time or all automatically, with clash warnings.",
     who: "Keeping VAT, payroll and Income Tax dates in view",
     alt: "Calendar: Add all deadlines to my calendar automatically, with the VAT return added as an all-day event.",
-      },
+  },
   {
     file: "paypal-invoice-link",
     title: "Send an invoice with a PayPal pay link",
@@ -143,6 +145,7 @@ export const GUIDES: HowtoGuide[] = [
     summary: "Import a statement, confirm the suggested matches and deal with the rest.",
     who: "Matching a statement against the books",
     alt: "Bank: the reconciled-to date, matched lines and suggested matches to confirm.",
+    featured: true,
   },
   {
     file: "income-tax-update",
@@ -164,6 +167,7 @@ export const GUIDES: HowtoGuide[] = [
     summary: "Share your books folder, view only or view and edit, and see what they did in the audit trail.",
     who: "Giving your accountant access",
     alt: "Settings, Your accountant: the invite form with an email address and the access choice.",
+    featured: true,
   },
   {
     file: "export-accountant",
@@ -173,3 +177,6 @@ export const GUIDES: HowtoGuide[] = [
     alt: "Reports & exports: financial statements, taxes and balances, ready to preview or save.",
   },
 ];
+
+/** The PayPal guides show only where customers can connect PayPal (lib/live-features.ts). */
+export const GUIDES = ALL_GUIDES.filter((g) => LIVE_PAYPAL || !g.file.startsWith("paypal"));
