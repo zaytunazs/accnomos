@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createBooksFolder, expect, settingsTab, signIn, test } from "./fixtures";
+import { createBooksFolder, expect, hmrcSandbox, settingsTab, signIn, test } from "./fixtures";
 import { RELAY_URL, WEB_URL } from "./env.mjs";
 
 // SAMPLE — FICTIONAL PROPERTIES: a flat let alone and a house owned with a spouse (stated 60/40, no Form 17).
@@ -87,6 +87,7 @@ test("landlord mode: two properties, joint shares, rent and costs, the year and 
 });
 
 test("UK property update through a stubbed relay: connect, find the business, confirm and send (sandbox)", async ({ page, runtime }) => {
+  await hmrcSandbox(page);
   const calls: { path: string; body: unknown }[] = [];
   await page.route(`${RELAY_URL}/**`, async (route) => {
     const url = new URL(route.request().url());

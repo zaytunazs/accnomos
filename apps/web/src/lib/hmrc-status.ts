@@ -5,11 +5,14 @@ import { RELAY_URL } from "./ai-config";
 import { isDemo } from "./demo";
 
 /**
- * Which HMRC environment the relay files to, and what can be filed from Accnomos there (relay GET /hmrc/status,
- * services/hmrc-relay/relay/routes.py). HMRC_ENV on the relay decides it: sandbox by default, production once the
- * owner has HMRC's production credentials for VAT. Income Tax is never filed live from Accnomos (HMRC is not issuing
- * production credentials for new 2026-27 quarterly-update products), so its page offers the "File it yourself" files.
- * The demo always uses HMRC's sandbox, whatever the relay says.
+ * What can be filed to HMRC from Accnomos right now (relay GET /hmrc/status, services/hmrc-relay/relay/routes.py).
+ * Filing is offered only where it reaches HMRC's live service; until then the pages show it greyed out
+ * (components/filing/FilingOff.tsx) and point at the "File it yourself" files. VAT and Income Tax are separate
+ * answers, so one can be switched on without the other: VAT turns on by itself once the relay runs with HMRC's
+ * production credentials (HMRC_ENV=production); Income Tax has no live route on the relay yet.
+ *
+ * HMRC's sandbox is for testing the integration, not for customers: its flow is only in a build made with
+ * NEXT_PUBLIC_HMRC_SANDBOX=1 (sandboxFiling below; docs/PRODUCTION.md).
  */
 
 /** The one sentence shown wherever filing to HMRC from Accnomos is off (the relay and the runtime use it too). */
@@ -19,13 +22,13 @@ export interface HmrcStatus {
   environment: "sandbox" | "production";
   /** VAT returns go to HMRC's live service from this app. */
   vatLive: boolean;
-  /** The VAT Submit flow is there at all (to the sandbox, or live). */
+  /** The VAT Submit flow is there at all (live, or to the sandbox in a sandbox build). */
   vatSubmit: boolean;
-  /** Always false: Income Tax updates are never filed live from Accnomos. */
+  /** Always false: the relay has no live Income Tax route. */
   itsaLive: false;
-  /** The Income Tax sandbox practice flow is there (off in production mode). */
+  /** The Income Tax flow is there (sandbox builds only). */
   itsaSubmit: boolean;
-  /** False when the relay couldn't be asked: sandbox is assumed, as before this switch existed. */
+  /** False when the relay couldn't be asked. */
   known: boolean;
 }
 
@@ -36,30 +39,48 @@ interface RelayStatus {
   itsa?: { submit_available?: boolean };
 }
 
-const SANDBOX_ASSUMED: HmrcStatus = { environment: "sandbox", vatLive: false, vatSubmit: true, itsaLive: false, itsaSubmit: true, known: false };
+const OFF: HmrcStatus = { environment: "sandbox", vatLive: false, vatSubmit: false, itsaLive: false, itsaSubmit: false, known: false };
+const SANDBOX: HmrcStatus = { ...OFF, vatSubmit: true, itsaSubmit: true };
 
-let cached: Promise<HmrcStatus> | null = null;
+/** Test-mode builds only: a spec turns the sandbox flow on for its page (e2e/fixtures.ts hmrcSandbox). */
+export const SANDBOX_TEST_KEY = "accnomos.test.hmrc-sandbox";
 
-export function readStatus(j: RelayStatus | null, demo: boolean): HmrcStatus {
-  if (!j || (j.environment !== "sandbox" && j.environment !== "production")) return SANDBOX_ASSUMED;
-  if (demo) return { ...SANDBOX_ASSUMED, known: true }; // the demo files to HMRC's sandbox with its own test user
+/** Whether this build has the HMRC sandbox flow, for testing the integration. Off for customers and in the demo. */
+export function sandboxFiling(): boolean {
+  // Written out so the bundler folds it: production builds never read localStorage here.
+  if (process.env.NEXT_PUBLIC_TEST_MODE === "1") {
+    try {
+      if (window.localStorage.getItem(SANDBOX_TEST_KEY) === "1") return true;
+    } catch {
+      /* storage blocked: the build flag */
+    }
+  }
+  return process.env.NEXT_PUBLIC_HMRC_SANDBOX === "1";
+}
+
+export function readStatus(j: RelayStatus | null, demo: boolean, sandbox: boolean): HmrcStatus {
+  if (!j || (j.environment !== "sandbox" && j.environment !== "production")) return sandbox ? SANDBOX : OFF;
+  if (demo) return { ...(sandbox ? SANDBOX : OFF), known: true }; // a demo never files for real
   const production = j.environment === "production";
+  const vatLive = production && j.vat?.live_filing === true;
   return {
     environment: j.environment,
-    vatLive: production && j.vat?.live_filing === true,
-    vatSubmit: j.vat?.submit_available !== false,
+    vatLive,
+    vatSubmit: vatLive || (sandbox && !production && j.vat?.submit_available !== false),
     itsaLive: false,
-    itsaSubmit: !production && j.itsa?.submit_available !== false,
+    itsaSubmit: sandbox && !production && j.itsa?.submit_available !== false,
     known: true,
   };
 }
 
-/** Asked once per page load; a relay that can't be reached means the sandbox, as before. */
+let cached: Promise<HmrcStatus> | null = null;
+
+/** Asked once per page load; a relay that can't be reached means filing is off. */
 export function fetchHmrcStatus(): Promise<HmrcStatus> {
   cached ??= fetch(`${RELAY_URL}/hmrc/status`)
     .then((r) => (r.ok ? (r.json() as Promise<RelayStatus>) : null))
     .catch(() => null)
-    .then((j) => readStatus(j, isDemo()));
+    .then((j) => readStatus(j, isDemo(), sandboxFiling()));
   return cached;
 }
 

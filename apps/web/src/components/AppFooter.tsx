@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CONTACT_EMAIL, DEMO_GUIDE, JUDGES_PAGE } from "@/lib/public-site";
+import { CONTACT_EMAIL, DEMO_GUIDE } from "@/lib/public-site";
 import { APP_VERSION } from "@/lib/version";
 
 const linkClass = "hover:text-teal-dark hover:underline underline-offset-2";
@@ -57,9 +57,6 @@ export default function AppFooter() {
         </Link>
         <Link href={DEMO_GUIDE} className={linkClass}>
           Demo guide
-        </Link>
-        <Link href={JUDGES_PAGE} className={linkClass}>
-          For judges
         </Link>
         <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
           Contact

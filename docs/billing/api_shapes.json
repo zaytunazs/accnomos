@@ -39,9 +39,13 @@
     },
     "own_ai": "boolean",
     "payments_provider": "string",
+    "payments_providers": [
+      "string"
+    ],
     "plan_code": "string",
     "read_only": "boolean",
     "status": "string",
+    "subscribed": "boolean",
     "trial_ends_at": "string",
     "upgrade_url": "string",
     "usage": {
@@ -390,9 +394,13 @@
     },
     "own_ai": "boolean",
     "payments_provider": "string",
+    "payments_providers": [
+      "string"
+    ],
     "plan_code": "string",
     "read_only": "boolean",
     "status": "string",
+    "subscribed": "boolean",
     "trial_ends_at": "string",
     "upgrade_url": "string",
     "usage": {
@@ -599,9 +607,13 @@
       },
       "own_ai": "boolean",
       "payments_provider": "string",
+      "payments_providers": [
+        "string"
+      ],
       "plan_code": "string",
       "read_only": "boolean",
       "status": "string",
+      "subscribed": "boolean",
       "trial_ends_at": "string",
       "upgrade_url": "string",
       "usage": {
@@ -655,9 +667,13 @@
       },
       "own_ai": "boolean",
       "payments_provider": "string",
+      "payments_providers": [
+        "string"
+      ],
       "plan_code": "string",
       "read_only": "boolean",
       "status": "string",
+      "subscribed": "boolean",
       "trial_ends_at": "string",
       "upgrade_url": "string",
       "usage": {

@@ -22,7 +22,7 @@ const PLAN: Spec<RtPlan> = { code: true, name: true, price_month_pence: true, pr
 const ACCOUNT: Spec<RtAccount> = {
   configured: true, id: true, email: true, display_name: true, plan_code: true, status: true, read_only: true, trial_ends_at: true,
   comp_until: true, billing_interval: true, current_period_end: true, cancel_at_period_end: true, has_payment_account: true,
-  analytics_opt_out: true, own_ai: true, upgrade_url: true, payments_provider: true, limits: LIMITS,
+  analytics_opt_out: true, own_ai: true, upgrade_url: true, payments_provider: true, payments_providers: true, subscribed: true, limits: LIMITS,
   usage: { docs: true, ask: true, invoices: true, bank_feeds: true, users: true, marketplaces: true, autopilot_rules: true, topup_docs_remaining: true, topup_expires_at: true },
 };
 const ACCOUNT_OFF: Spec<RtAccountOff> = { configured: true, detail: true };

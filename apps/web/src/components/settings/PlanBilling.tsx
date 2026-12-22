@@ -11,13 +11,14 @@ import {
   type BillingInterval, type PlanCode, type RtAccount, type RtAccountOff, type RtPlan,
 } from "@/lib/billing";
 import { demoSession } from "@/lib/demo";
-import { PAYMENTS_OFF_NOTE, PROVIDER_NAME, takesPayments } from "@/lib/payments";
+import { PAYMENTS_OFF_NOTE, PAY_WITH, PROVIDER_NAME, payChoices, type PaidProvider } from "@/lib/payments";
 
 /**
  * Settings › Plan & billing: where the plan stands, this month's use, and every way to change it. Buying (subscribe,
- * change plan, cancel, top-up, manage) shows only when the runtime takes payments (`payments_provider`, lib/payments.ts);
- * with `none` the plans, the trial and promo codes still show and work. PayPal is the owner's provider: the buyer
- * approves at PayPal, plan changes are PayPal revisions, Manage opens PayPal's automatic payments page.
+ * change plan, cancel, top-up, manage) shows only when the runtime takes payments (lib/payments.ts); with `none` the
+ * plans, the trial and promo codes still show and work. With both Stripe and PayPal the customer picks one before
+ * subscribing; after that their subscription's own provider handles it (`payments_provider`): Stripe's portal, or
+ * PayPal revisions and its automatic payments page.
  */
 export default function PlanBilling({ card, heading }: { card: string; heading: string }) {
   const account = useAccount();
@@ -29,6 +30,7 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
   const [pick, setPick] = useState<PlanCode>("comprehensive");
   const [interval, setInterval] = useState<BillingInterval>("month");
   const [promo, setPromo] = useState("");
+  const [payWith, setPayWith] = useState<PaidProvider | null>(null);
   const [code, setCode] = useState("");
   const [demo, setDemo] = useState(false);
   const [off, setOff] = useState<RtAccountOff | null>(null);
@@ -160,12 +162,20 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
   const picked = plans.find((p) => p.code === pick) ?? plans[0];
   const paying = acct?.status === "active" || acct?.status === "past_due";
   // Nothing offers to take money until the runtime says it can (and not while the account is loading).
-  const pays = acct ? takesPayments(acct.payments_provider) : false;
-  const providerName = acct ? PROVIDER_NAME[acct.payments_provider] : null;
-  const paypal = acct?.payments_provider === "paypal";
-  // A subscription that is still renewing (a PayPal one subscribed during the trial is `trialing` until it starts).
-  const subscribed = !!acct?.has_payment_account && !acct.cancel_at_period_end && (paying || acct.status === "trialing");
-  const manageLabel = paypal ? "Manage in PayPal" : "Manage card & invoices";
+  const choices = acct ? payChoices(acct) : [];
+  const pays = choices.length > 0;
+  // A subscription (one made during the trial is `trialing` until it starts); `ending` once it is set not to renew.
+  const has = !!acct?.subscribed && (paying || acct.status === "trialing");
+  const subscribed = has && !acct?.cancel_at_period_end;
+  const ending = has && !subscribed;
+  const choosing = pays && !has && choices.length > 1;
+  // Who a new subscription would go through, and who the wording is about: the subscription's own provider once there is one.
+  const via: PaidProvider | undefined = payWith && choices.includes(payWith) ? payWith : choices[0];
+  const provider = has ? acct?.payments_provider : via;
+  const providerName = provider ? PROVIDER_NAME[provider] : null;
+  const paypal = provider === "paypal";
+  const managePaypal = acct?.payments_provider === "paypal";
+  const manageLabel = managePaypal ? "Manage in PayPal" : "Manage card & invoices";
 
   return (
     <div className="space-y-4" data-plan-billing="">
@@ -175,7 +185,7 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
           {pays
             ? subscribed
               ? "Your plan starts then; nothing is charged before."
-              : `Choose a plan below and ${paypal ? "subscribe with PayPal" : "add a card"} before then to keep going. If you do not, your books become read-only; nothing is deleted.`
+              : `Choose a plan below and ${choosing ? "subscribe" : paypal ? "subscribe with PayPal" : "add a card"} before then to keep going. If you do not, your books become read-only; nothing is deleted.`
             : "After that your books become read-only until a plan or a promo code is applied; nothing is deleted."}
         </div>
       )}
@@ -208,12 +218,12 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
         {paying && acct?.cancel_at_period_end && (
           <p className="mt-3 rounded-xl bg-ground p-3 text-sm text-ink">
             Your plan is set to end on {longDate(acct.current_period_end)}.{" "}
-            {paypal ? "To keep going, choose a plan below: nothing is charged until that date." : "Resume it under Manage card & invoices."}
+            {ending ? "Resume it under Manage card & invoices." : "To keep going, choose a plan below: nothing is charged until that date."}
           </p>
         )}
         {acct?.status === "past_due" && (
           <p className="mt-3 rounded-xl bg-ground p-3 text-sm text-ink">
-            The last payment did not go through. {paypal ? "Check the payment method in PayPal (Manage in PayPal)." : "Update your card under Manage card & invoices."}
+            The last payment did not go through. {managePaypal ? "Check the payment method in PayPal (Manage in PayPal)." : "Update your card under Manage card & invoices."}
           </p>
         )}
       </section>
@@ -295,29 +305,47 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
         )}
         {pays && (
         <>
-        {!paypal && !subscribed && (
+        {choosing && (
+          <div role="radiogroup" aria-label="How to pay" className="mt-3 flex flex-wrap gap-2">
+            {choices.map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={via === p}
+                onClick={() => setPayWith(p)}
+                className={`h-10 rounded-xl border px-4 text-sm font-bold ${via === p ? "border-2 border-teal bg-teal-tint text-teal-dark" : "border-border bg-white text-ink"}`}
+              >
+                {p === "stripe" ? "Card" : PROVIDER_NAME[p]}
+              </button>
+            ))}
+          </div>
+        )}
+        {!paypal && !has && (
           <label className="mt-3 block">
             <span className={fieldLabel}>Promo code (optional)</span>
             <input className={fieldInput} value={promo} onChange={(e) => setPromo(e.target.value)} autoComplete="off" />
           </label>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={!account || busy !== null}
-            onClick={() => {
-              track(subscribed ? "change_plan_click" : "upgrade_click", { plan: pick, interval });
-              void go(
-                "checkout",
-                subscribed
-                  ? () => billingApi.changePlan(account!, { plan_code: pick, interval })
-                  : () => billingApi.checkout(account!, { plan_code: pick, interval, ...(!paypal && promo.trim() ? { promo_code: promo.trim() } : {}) }),
-              );
-            }}
-          >
-            {subscribed ? "Change plan" : paypal ? "Subscribe with PayPal" : "Upgrade"}
-          </button>
+          {!ending && (
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!account || busy !== null}
+              onClick={() => {
+                track(subscribed ? "change_plan_click" : "upgrade_click", { plan: pick, interval });
+                void go(
+                  "checkout",
+                  subscribed
+                    ? () => billingApi.changePlan(account!, { plan_code: pick, interval })
+                    : () => billingApi.checkout(account!, { plan_code: pick, interval, ...(!paypal && promo.trim() ? { promo_code: promo.trim() } : {}), ...(choosing ? { provider: via } : {}) }),
+                );
+              }}
+            >
+              {subscribed ? "Change plan" : choosing || paypal ? `Subscribe ${PAY_WITH[via!]}` : "Upgrade"}
+            </button>
+          )}
           <button type="button" className={secondaryButton} disabled={!account || busy !== null || acct?.has_payment_account === false} onClick={() => void go("portal", () => billingApi.portal(account!))}>
             {manageLabel}
           </button>
@@ -346,8 +374,8 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
             ? "Payment is taken by PayPal: you approve the subscription there, and we never see your card or PayPal login. Prices are plus UK VAT at 20%, added by PayPal. Cancel any time here or in PayPal."
             : `Payment is taken by ${providerName ?? "our payment provider"}; we never see or store your card. Cancel any time from Manage card & invoices.`}
         </p>
-        {paypal && !subscribed && (
-          <p className="mt-1 text-xs text-muted">Have a discount code? Contact us and we&apos;ll apply it. Free-month codes go under Redeem a code below.</p>
+        {paypal && !has && (
+          <p className="mt-1 text-xs text-muted">Have a discount code? {choices.includes("stripe") ? "Pay by card to use it." : <>Contact us and we&apos;ll apply it.</>} Free-month codes go under Redeem a code below.</p>
         )}
         </>
         )}
@@ -357,17 +385,20 @@ export default function PlanBilling({ card, heading }: { card: string; heading: 
         <h2 id="plan-extras" className={heading}>{pays ? "Top up, codes and your own AI" : "Codes and your own AI"}</h2>
         {pays && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className={secondaryButton}
-            disabled={!account || busy !== null}
-            onClick={() => {
-              track("topup_click", { source: "settings" });
-              void go("topup", () => billingApi.topup(account!));
-            }}
-          >
-            Buy {TOPUP_DOCS} documents
-          </button>
+          {choices.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={secondaryButton}
+              disabled={!account || busy !== null}
+              onClick={() => {
+                track("topup_click", { source: "settings" });
+                void go("topup", () => billingApi.topup(account!, choices.length > 1 ? p : undefined));
+              }}
+            >
+              Buy {TOPUP_DOCS} documents{choices.length > 1 ? ` ${PAY_WITH[p]}` : ""}
+            </button>
+          ))}
           <span className="text-sm text-muted">{money(TOPUP_PENCE)}, valid for 12 months, on any plan.</span>
         </div>
         )}

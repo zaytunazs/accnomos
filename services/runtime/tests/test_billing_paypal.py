@@ -131,7 +131,7 @@ def test_payments_provider_paypal_is_reported_and_its_client_used(reg: R.MemoryR
     acc = client.get("/account", headers=H).json()
     assert acc["payments_provider"] == "paypal"
     assert acc["has_payment_account"] is False
-    assert isinstance(billing_routes.provider_or_503(), paypal_api.PayPalBilling)
+    assert isinstance(billing_routes.provider_or_503({}), paypal_api.PayPalBilling)
 
 
 def test_paypal_live_api_is_refused_unless_payments_live(reg: R.MemoryRegistry, client: TestClient, monkeypatch):

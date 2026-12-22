@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { EARLY_ACCESS_FILE, OUT_DIR, RUNTIME_PORT, RUNTIME_URL, WEB_URL } from "./e2e/env.mjs";
+import { OUT_DIR, RUNTIME_PORT, RUNTIME_URL, WEB_URL } from "./e2e/env.mjs";
 
 /**
  * End-to-end tests: the test-mode static export (`pnpm run e2e:build` → out-e2e/) against the runtime in test
@@ -39,7 +39,6 @@ export default defineConfig({
       url: `${RUNTIME_URL}/health`,
       // RATE_LIMIT_PER_MIN=0: one browser on 127.0.0.1 makes well over 60 calls a minute across the suite; the same for
       // the website chat's own limit (PUBLIC_CHAT_PER_MIN, tested in services/runtime/tests/test_public_chat.py).
-      // EARLY_ACCESS_*: the early-adopter form's endpoint on, writing to a temp file (e2e/early-access.spec.ts).
       // DEMO_MODE=1 for e2e/sandbox.spec.ts (services/runtime/app/demo.py); a throwaway secret, per-IP limits off.
       // AI_PROVIDERS: requests without an AI choice take the chain; in test mode every provider is the stub AI.
       env: {
@@ -47,9 +46,6 @@ export default defineConfig({
         PORT: String(RUNTIME_PORT),
         CORS_ORIGINS: WEB_URL,
         RATE_LIMIT_PER_MIN: "0",
-        EARLY_ACCESS_ENABLED: "1",
-        EARLY_ACCESS_FILE,
-        EARLY_ACCESS_PER_MIN: "0",
         DEMO_MODE: "1",
         DEMO_SECRET: "e2e-only-demo-secret-not-for-production-0000",
         DEMO_SESSIONS_PER_IP_PER_MIN: "0",

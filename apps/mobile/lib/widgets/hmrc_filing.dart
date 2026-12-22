@@ -34,6 +34,49 @@ class VatFilingDeps {
   final Future<List<(String, bool)>> Function() listReceipts;
 }
 
+/// Whether the VAT screen has the HMRC sandbox flow, for testing the integration: only in a build made with
+/// `--dart-define=HMRC_SANDBOX=1`. Customers and the demo see [FilingOffCard], as on the web (lib/hmrc-status.ts).
+/// Every label below says sandbox, so filing for real needs this card's wording changed as well as HMRC's approval.
+const hmrcSandboxFiling = bool.fromEnvironment('HMRC_SANDBOX') || String.fromEnvironment('HMRC_SANDBOX') == '1';
+
+/// Filing to HMRC while it is switched off: the button, greyed out, with why and what to use instead (the web's
+/// FilingOff.tsx).
+class FilingOffCard extends StatelessWidget {
+  const FilingOffCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AccnomosColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Submit to HMRC', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            const Text(
+              'Filing to HMRC from Accnomos is planned. HMRC has to approve Accnomos before it can send VAT returns. '
+              'Your return is still worked out here from your approved entries: on the web, download the file under '
+              'File it yourself and upload it to your bridging software.',
+              style: TextStyle(color: AccnomosColors.muted, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('hmrc-off'),
+              onPressed: null,
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              child: const Text('Submit VAT return to HMRC'),
+            ),
+          ],
+        ),
+      );
+}
+
 const vatReturnsFolder = '06 VAT returns';
 
 /// "Connect to HMRC (sandbox)": OAuth via the relay, HMRC's obligations, the

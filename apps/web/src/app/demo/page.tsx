@@ -5,8 +5,7 @@ export const metadata = { title: "Your demo · Accnomos", robots: { index: false
 
 /**
  * The demo guide (lib/public-site.ts DEMO_GUIDE): where "Try the demo" lands, inside a demo sandbox (lib/demo.ts) with
- * the demo bar. Written for the person who will keep their own books here. The hackathon's notes on what is real
- * and how to run the code are the separate /judges page, which links back to this tour.
+ * the demo bar. Written for the person who will keep their own books here.
  */
 const steps: { title: string; href: string; body: string }[] = [
   {
@@ -32,7 +31,7 @@ const steps: { title: string; href: string; body: string }[] = [
   {
     title: "Pay a supplier's bill with PayPal",
     href: "/purchases",
-    body: "Three supplier bills wait in Purchases › Pay bills with PayPal: one due today, one you approved in advance for its due date, and one planned for PayPal; Home shows what leaves PayPal in the next 7 and 30 days. Connect PayPal’s sandbox in Settings › Online payments, then approve the one due today. The supplier’s email is a made-up address, so the sandbox payment waits unclaimed. Nothing is paid until you press Pay.",
+    body: "Three supplier bills wait in Purchases › Pay bills with PayPal: one due now, one you approved in advance for its due date, and one planned for PayPal; Home shows what leaves PayPal in the next 7 and 30 days. Connect PayPal’s sandbox in Settings › Online payments, then approve the one due now. The supplier’s email is a made-up address, so the sandbox payment waits unclaimed. Nothing is paid until you press Pay.",
   },
   {
     title: "Match the bank",
@@ -40,9 +39,9 @@ const steps: { title: string; href: string; body: string }[] = [
     body: "Two imported statements matched against the books, bank rules that code the regular lines for you, and what is still to match. Connect the test bank to see a live feed come in, labelled as the sandbox it is.",
   },
   {
-    title: "File a VAT return to HMRC’s test service",
+    title: "Get a VAT return ready",
     href: "/vat",
-    body: "The nine boxes, worked out by code from the entries you approved, with the entries behind each box. Connect to HMRC’s sandbox with a test user made for this demo, submit, and get HMRC’s own receipt back. No real tax is filed.",
+    body: "The nine boxes, worked out by code from the entries you approved, with the entries behind each box. Then File it yourself gives you the bridging file to upload to HMRC-recognised software.",
   },
   {
     title: "Set a goal and see how it is going",
@@ -128,11 +127,6 @@ export default function DemoPage() {
             so you can start without waiting for a model.
           </li>
           <li>
-            <strong>HMRC sandbox:</strong> the VAT return goes to HMRC&apos;s own test service, with a test user made for
-            your demo, HMRC&apos;s sign-in page, its periods and its receipt. No real tax is filed; filing for real needs
-            HMRC&apos;s approval. If the sandbox can&apos;t be reached, the card says so and simulates the submission instead.
-          </li>
-          <li>
             <strong>Simulated:</strong> email is never sent (you&apos;ll see “Sent (demo — not actually sent)”), the bank
             feed is a test bank, and the Companies House and VAT-number look-ups are switched off.
           </li>
@@ -148,8 +142,8 @@ export default function DemoPage() {
           Ready for your own books?
         </h2>
         <p className="mt-2 text-[15px] leading-7">
-          Sign in with Microsoft and Accnomos sets up real books in a folder in your own OneDrive: it keeps no copy, and
-          HMRC submissions go to HMRC&apos;s sandbox. You can load these same sample books there with one button, to try
+          Sign in with Microsoft and Accnomos sets up real books in a folder in your own OneDrive: it keeps no copy.
+          The first 3 months are free, with no card. You can load these same sample books there with one button, to try
           things on before your own paperwork arrives.{" "}
           <Link href="/connect" className="font-bold text-teal-dark underline underline-offset-2">
             Connect your OneDrive

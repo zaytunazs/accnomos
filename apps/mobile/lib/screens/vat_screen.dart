@@ -23,8 +23,8 @@ const _warnInk = Color(0xFF8A3F06);
 /// VAT return for a period (the current one unless picked): the 9 boxes from
 /// `GET /books/vat`, computed by code from the user's own ledger events. The
 /// picker lists `GET /books/vat/periods`; the phone does no VAT maths. Below
-/// the boxes, [HmrcFilingCard] connects to HMRC (sandbox), lists HMRC's
-/// periods, takes the legal declaration and submits the return, as the web.
+/// the boxes, filing to HMRC is greyed out ([FilingOffCard]) as on the web; a
+/// sandbox build has [HmrcFilingCard], the flow against HMRC's test service.
 class VatScreen extends StatefulWidget {
   const VatScreen({super.key});
 
@@ -320,7 +320,9 @@ class _VatScreenState extends State<VatScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(color: AccnomosColors.muted, fontSize: 12),
         ),
-        if (_hmrc != null && _client != null && _token != null)
+        if (!hmrcSandboxFiling)
+          const FilingOffCard()
+        else if (_hmrc != null && _client != null && _token != null)
           HmrcFilingCard(
             vat: vat,
             periods: _periods,

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import articles from "../src/content/help/articles.json";
 import { PAGES } from "./pages";
 
 /**
@@ -10,16 +11,16 @@ import { PAGES } from "./pages";
  */
 
 const LABEL = "SAMPLE — FICTIONAL COMPANY";
-const KNOWN = new Set([...PAGES, "/pricing"]);
+const KNOWN = new Set([...PAGES, "/support", ...articles.articles.map((a) => `/help/${a.id}`)]);
 // The onboarding flow is the CTA's destination: its buttons start real
 // Microsoft sign-in, which never runs in the static export.
 const CONNECT_PAGES = new Set(["/connect", "/connect/ai", "/connect/business", "/connect/ready"]);
 
-// The public website (lib/public-site.ts: /, /how-it-works, /ai-models, /privacy, /terms, /demo, /judges, /join) has no
+// The public website (lib/public-site.ts: /, /how-it-works, /ai-models, /privacy, /terms, /demo, /join, /pricing, /help) has no
 // SAMPLE banner (the landing page shows no sample data, only captioned screenshots) and its CTAs all start with
 // "Sign in" ("Sign in", "Sign in with Microsoft", "Sign in to see your books"). The sample Home on /try keeps
 // "Connect your OneDrive".
-const PUBLIC = new Set(["/", "/how-it-works", "/ai-models", "/privacy", "/terms", "/demo", "/judges", "/join"]);
+const PUBLIC = new Set(["/", "/how-it-works", "/ai-models", "/privacy", "/terms", "/demo", "/join", "/pricing", "/help"]);
 const ctaName = (route: string) =>
   PUBLIC.has(route) ? "Sign in" : route === "/try" ? "Connect your OneDrive" : "Sign in to see your books";
 
@@ -83,7 +84,8 @@ async function checkPage(page: Page, route: string) {
 
   // The one CTA wording for the page, always to step 1 of the connect wizard
   // (/connect) with a ?next= return to this page.
-  const ctas = page.getByRole("link", { name: ctaName(route) });
+  // On /help exactly: some guides there are about signing in ("Sign in or try the demo").
+  const ctas = page.getByRole("link", { name: ctaName(route), exact: route === "/help" });
   await expect(ctas.first(), `${route}: CTA "${ctaName(route)}"`).toBeVisible();
   for (const cta of await ctas.all()) {
     const href = await cta.getAttribute("href");

@@ -35,7 +35,7 @@ One switch, `HMRC_ENV`, on the **relay** (since 11 Nov 2026; before that the swi
 | Variable | Sandbox (today, the default) | Production (VAT) |
 |---|---|---|
 | `HMRC_ENV` | `sandbox` | `production` |
-| `HMRC_CLIENT_ID` / `HMRC_CLIENT_SECRET` | sandbox application | **keep them**: the demo still files to the sandbox with them |
+| `HMRC_CLIENT_ID` / `HMRC_CLIENT_SECRET` | sandbox application | **keep them**: sandbox test builds use them |
 | `HMRC_PROD_CLIENT_ID` / `HMRC_PROD_CLIENT_SECRET` | empty | the production application's credentials |
 | `HMRC_REDIRECT_URI` | the relay's `/hmrc/callback` | the same URL, registered on **both** applications |
 | `RELAY_PUBLIC_IP` | the server's public IP | the same (needed for `Gov-Vendor-Public-IP`) |
@@ -47,9 +47,14 @@ Then `docker compose -f deploy/docker-compose.yml --env-file .env up -d relay` a
 
 What follows from `HMRC_ENV=production` (code; nothing else to set):
 - Users sign in with their own HMRC account (OAuth, as before) and VAT returns go to HMRC's live service.
-- The web app drops every "sandbox" label on `/vat` for real users (it reads `/hmrc/status`); the demo keeps the
-  sandbox, because it sends `X-HMRC-Environment: sandbox` and the relay serves it with the sandbox application
-  (test user, validator, feedback). The OAuth callback tells the two apart by the state's signature.
+- On the web, **Submit VAT return to HMRC** stops being greyed out for real users (the page reads `/hmrc/status`). The
+  demo keeps it greyed out. Android stays greyed out until its card is worded for live filing
+  (`apps/mobile/lib/widgets/hmrc_filing.dart`).
+- Builds made to test the integration (`NEXT_PUBLIC_HMRC_SANDBOX=1`, or `--dart-define=HMRC_SANDBOX=1` for Android) send
+  `X-HMRC-Environment: sandbox` from a demo and the relay serves it with the sandbox application (test user, validator,
+  feedback). The OAuth callback tells the two apart by the state's signature.
+- **Before switching, put HMRC back into the privacy page** (`apps/web/src/app/privacy/page.tsx`): the sign-in tokens held
+  in the browser tab, and the device details sent in HMRC's fraud-prevention headers.
 - `Gov-Test-Scenario` is never sent to production; `/hmrc/test-user`, `/hmrc/validate-headers` and
   `/hmrc/validation-feedback` refuse with 403 unless the request asks for the sandbox.
 - **MTD Income Tax stays off**: every `/itsa/*` route answers 403 against production, whatever is set
@@ -100,32 +105,36 @@ sign-in and answers only from `services/runtime/app/public_kb.md`. All variables
 
 | Variable | Default | What it does |
 |---|---|---|
-| `PUBLIC_CONTACT_EMAIL` | `zohaibsharif@gmail.com` | Where off-topic or unanswerable questions are referred (also returned to the page). An invalid value falls back to the default |
+| `PUBLIC_CONTACT_EMAIL` | `admin@zaytunauk.co.uk` | Where off-topic or unanswerable questions are referred (also returned to the page). An invalid value falls back to the default |
 | `PUBLIC_CHAT_PER_MIN` | `6` | Questions per minute per visitor IP, on top of `RATE_LIMIT_PER_MIN`. `0` turns this limit off (the e2e suite does) |
 | `PUBLIC_CHAT` | `on` | `off` makes the route answer 503 with the contact address |
 | `PUBLIC_CHAT_AI_MODE` | `local` | The chat's model: the server's own local model (`OLLAMA_BASE`, `OLLAMA_MODEL`, the local open-weights model on our own server). `key` spends the operator's `META_API_KEY`, so set it only on purpose. Visitors' `X-AI-*` headers are always ignored |
 | `PUBLIC_CHAT_MODEL` | (`OLLAMA_MODEL`) | A different model name for the chat only |
 | `PUBLIC_SITE_HOSTS` | `accnomos.com` | Hosts an answer may link to (comma-separated, subdomains included); any other link is removed |
-| `PUBLIC_SUBMISSION_MODE` | `1` | Which notes the chat uses: `1` the judged build (no launch date, nothing "coming soon"); `0` the pre-launch notes (public launch November 2026, iPhone app and more mailboxes coming soon). Keep it equal to the web build's `NEXT_PUBLIC_SUBMISSION_MODE` |
 
-Web build: `NEXT_PUBLIC_CONTACT_EMAIL` (default `zohaibsharif@gmail.com`) is the address shown under the chat and in the
-footer before any answer arrives, and where the pre-launch "get notified" e-mail goes; keep it equal to
+Web build: `NEXT_PUBLIC_CONTACT_EMAIL` (default `admin@zaytunauk.co.uk`) is the address shown under the chat and in the
+footer before any answer arrives; keep it equal to
 `PUBLIC_CONTACT_EMAIL`.
 
-**`NEXT_PUBLIC_SUBMISSION_MODE`** (web build, default `1`). `1` is the build the hackathon judges see: hero calls to
-action "Try the demo" and "Sign in with Microsoft", no launch date, nothing "coming soon" (unbuilt features are left
-out, not tagged). `0` is the pre-launch site for public traffic after judging: "Launching November 2026 — get
-notified" (a `mailto:` to the contact address, subject "Notify me at launch"; there is no sign-up database), "Try the
-demo" second, and sign-in moved to a quiet "Early access / testers" menu link. The value is inlined at build time
-(`next.config.ts`), so switching means a rebuild and redeploy; set the runtime's `PUBLIC_SUBMISSION_MODE` to match.
-Pre-launch wording ("Early access / testers", "coming soon", "beta", "launch"/"launching", the early-adopter list;
-the list is in `apps/web/scripts/prelaunch-words.mjs`) is checked twice: `e2e/submission-mode.spec.ts` reads every
-page of the test build, signed out and signed in, and CI's `web` job runs `node scripts/prelaunch-words.mjs out` on
-the production export, so the words are not even in a JS chunk. Client components keep pre-launch copy behind an
-inline `process.env.NEXT_PUBLIC_SUBMISSION_MODE === "0"` test (which the bundler folds), server components behind
-`PRELAUNCH_IN_BUILD` and `<Prelaunch>` (`lib/public-site.ts`, `components/Prelaunch.tsx`). The e2e suite runs only
-the default build. When a product claim changes in `README.md`
-or `docs/HONESTY.md`, change `public_kb.md` and the landing page (`apps/web/src/components/marketing/Landing.tsx`) too.
+**What the website offers.** The public pages and the pricing table describe only what a customer can use today. Four
+build settings change that, all empty by default (repository variables in `.github/workflows/deploy-web.yml`):
+
+| Web build | Set to `1` when | What appears |
+|---|---|---|
+| `NEXT_PUBLIC_LIVE_PAYPAL` | the runtime has live PayPal credentials and `PAYMENTS_LIVE=1` | Sync PayPal, pay links and bill pay on the home page and *How it works* |
+| `NEXT_PUBLIC_LIVE_BANK_FEEDS` | the runtime has live TrueLayer credentials, `TRUELAYER_ENV=live` and `BANKFEEDS_LIVE=1` | *Live bank feeds* in the pricing table (otherwise *Bank statement import*) |
+| `NEXT_PUBLIC_LIVE_EBAY` | the runtime has live eBay credentials and `EBAY_ENV=production` | *Marketplace connections* in the pricing table |
+| `NEXT_PUBLIC_HMRC_SANDBOX` | development only | the HMRC sandbox filing screens (otherwise greyed out) |
+
+On the runtime, `TEST_CONNECTIONS=demo` (the compose default) keeps PayPal's, TrueLayer's and eBay's sandboxes inside the
+demo: a customer's own books are told the connection is not available. Live credentials are not affected.
+
+Direct filing to HMRC is greyed out on `/vat`, `/self-employment` and `/property`. VAT and Income Tax switch separately: VAT
+filing appears by itself once the relay runs in production with live filing on (§ 2); Income Tax also needs code.
+
+Wording such as "coming soon", "beta" and "launching" is checked twice: `e2e/public-wording.spec.ts` reads every page of
+the test build, and CI runs `node scripts/prelaunch-words.mjs out` on the production export. When a product claim changes,
+change `public_kb.md` and the landing page (`apps/web/src/components/marketing/Landing.tsx`) too.
 
 ## 3b. Live price search (runtime)
 
@@ -146,6 +155,44 @@ time; a provider that fails or takes over 8 s only loses its offers. Check the p
 prices this way, and add its host to whatever egress allow-list the server uses. `tests/test_prices.py` and
 `tests/test_shopping.py` cover the switch and the fake.
 
+## 3c. Plan payments: Stripe and PayPal (runtime)
+
+Customers pay for their Accnomos plan through the business's own Stripe and PayPal accounts. Nothing is taken until
+`PAYMENTS_PROVIDER` is set; keys go only into the server's `.env`, never into chat, email or the repository. The accounts
+registry (Supabase) must be on first: without it there are no plans to sell.
+
+**Stripe** (dashboard in live mode)
+
+1. Activate the account. Under Settings, Tax: turn on Stripe Tax, check the head office address, choose the default tax
+   code for the product, and add the UK VAT registration. Without the registration Stripe adds no VAT
+   (https://docs.stripe.com/tax/set-up).
+2. Developers, API keys: create a secret key for this server and put it in `STRIPE_SECRET_KEY`. A restricted key
+   (`rk_live_`) needs write access to Customers, Checkout Sessions, Customer portal, Coupons, Products, Prices and
+   Subscriptions, and read access to Invoices.
+3. Webhooks: add `https://api.accnomos.com/billing/stripe/webhook` with `checkout.session.completed`,
+   `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed` and `invoice.payment_failed`. Put its
+   signing secret in `STRIPE_WEBHOOK_SECRET`.
+4. Settings, Billing, Customer portal: save the settings, with switching plans and cancelling at the end of the period
+   allowed.
+5. Once the server is running with these: Admin, Plans, "Sync prices to Stripe" makes the prices.
+
+**PayPal** (a verified business account, https://developer.paypal.com/api/rest/production)
+
+1. Apps & Credentials, Live: create an app with Subscriptions on. Set `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and
+   `PAYPAL_BASE=https://api-m.paypal.com`.
+2. In that app add the webhook `https://api.accnomos.com/billing/paypal/webhook` with the events in `.env.example`, and
+   set `PAYPAL_WEBHOOK_ID`.
+3. Run `uv run python tools/paypal_billing_setup.py --live` with those settings; put the printed `PAYPAL_PRODUCT_ID` and
+   `PAYPAL_PLAN_*` lines in `.env`. It creates the plans and takes no money.
+
+**Switch on.** Try the whole path with test keys and the PayPal sandbox first (nothing has reached either from this code
+yet: docs/HONESTY.md). Then set `PAYMENTS_LIVE=1` and `PAYMENTS_PROVIDER=stripe,paypal`, restart the runtime, and set the
+GitHub repository variable `PAYMENTS_PROVIDER` to the same list so the pricing and privacy pages name both. Buy one plan
+with each, check the account shows it, cancel and refund. `PAYMENTS_LIVE=1` also allows live accounts for invoice payment
+links (3a). A price changed in Admin, Plans moves Stripe only: run the PayPal
+script again and replace the `PAYPAL_PLAN_*` ids too. VAT is added on top of the plan prices by both (PayPal: `PAYPAL_VAT_PERCENT`, 20): right only while the
+business is VAT registered.
+
 ## 4. What must NOT change
 
 - **No production value as a default anywhere in the repo**: not in `Settings` (`services/hmrc-relay/relay/settings.py`),
@@ -161,14 +208,14 @@ prices this way, and add its host to whatever egress allow-list the server uses.
   match still only fills a form for the user to save.
 - **One relay worker.** One-time OAuth state and the rate limit are in memory.
 - **The demo stays a sandbox.** `DEMO_MODE` never touches a real OneDrive, mailbox or HMRC, and must not be given a
-  way to: do not add a shared Microsoft account or refresh token "for the judges"; that is what the sandbox replaces.
+  way to: do not add a shared Microsoft account or refresh token for the demo; that is what the sandbox replaces.
   `DEMO_SECRET` is its own secret, never reused from `ACTIONS_SIGNING_KEY` or anything else.
 - **Sandbox tests stay sandbox.** The test suites fake HMRC and Companies House; never point them at production.
 
-## 5. Demo sandbox for judges (runtime)
+## 5. Demo sandbox (runtime)
 
-Judges, and anyone else, can use the whole app on the sample books without a Microsoft sign-in: *Try the demo — no
-sign-in* on the signed-out Home and on Connect, or the demo guide at `/demo` (the judges' notes at `/judges` start it too). Each visitor gets their own copy of the
+Anyone can use the whole app on the sample books without a Microsoft sign-in: *Try the demo — no
+sign-in* on the signed-out Home and on Connect, or the demo guide at `/demo`. Each visitor gets their own copy of the
 fictional Bramblewood Joinery Ltd books in the runtime's memory (`services/runtime/app/demo.py`); nothing is stored
 about them and no Microsoft or HMRC account is involved. Off by default; production turns it on.
 
@@ -193,9 +240,8 @@ How it behaves:
   it lands), exactly as for a signed-in user. The six documents waiting in Review were pre-read by the seed; scanning
   the 19 still in `00 Inbox`, Ask and the planner call the server's model, at the owner's cost.
 - Never real: mail is recorded, not sent ("Sent (demo — not actually sent)"); Companies House and VAT-number look-ups
-  answer 403. HMRC: the VAT card files to HMRC's sandbox through the relay with a test user made for the demo
-  (`POST /hmrc/test-user`, so the relay needs its sandbox credentials); without them it falls back to a simulated
-  submission labelled "Demo — submission simulated" (docs/HMRC_SANDBOX_DEMO.md).
+  answer 403. Filing to HMRC is greyed out in the demo as it is for everyone; a build with `NEXT_PUBLIC_HMRC_SANDBOX=1`
+  files the demo's return to HMRC's sandbox with a test user (docs/HMRC_SANDBOX_DEMO.md).
 - The edge must let `/demo/graph/` uploads through at 11 MB (`deploy/nginx.conf` has the location) and `CORS_ORIGINS`
   must include the web origin as before (`X-Demo-Session` is in the allowed headers).
 - One runtime process (as the image runs): sessions live in that process's memory. A restart ends every demo.
@@ -207,25 +253,16 @@ Nothing here has run against HMRC production. The VAT check and the MTD calls ha
 test suites; HMRC's sandbox has not been called from this branch (no sandbox credentials in the session that built it).
 Companies House has been called only through a faked transport. See `docs/HONESTY.md`.
 
-## 6. Early-adopter list (runtime, operator data)
+## 6. The closed waiting list (runtime, operator data)
 
-People who sign up before the public launch (November 2026) get 3 months free at launch and **one** email when the
-app is ready. This is the only personal data the runtime keeps, and it is the operator's marketing list, not anyone's
-books: the controller is Zaytuna Business Services Ltd. Lawful basis: consent (UK GDPR Art. 6(1)(a); PECR reg. 22
-for sole traders and personal addresses). What the privacy page promises is binding on how you use it: see
-[`/privacy`](../apps/web/src/app/privacy/page.tsx) and [`docs/SECURITY.md`](SECURITY.md) § Early-adopter list.
+People could leave their email before Accnomos opened. The list is closed: the forms and routes are gone, and new
+customers start a free trial instead. The addresses already on it stay in one file until they are contacted and deleted.
+It is the operator's marketing list, not anyone's books: the controller is Zaytuna Business Services Ltd. Lawful basis:
+consent (UK GDPR Art. 6(1)(a); PECR reg. 22 for sole traders and personal addresses). What the privacy page promises is
+binding: see [`/privacy`](../apps/web/src/app/privacy/page.tsx) and [`docs/SECURITY.md`](SECURITY.md) § The closed waiting list.
 
-| Variable | Value |
-|---|---|
-| `EARLY_ACCESS_ENABLED` | `1` turns `POST /public/early-access` and its neutral alias `POST /public/sign-up` on (same handler, same file). Anything else (the default `0`): both answer 503 and no file is ever created |
-| `EARLY_ACCESS_FILE` | the list, JSON lines. Default `/data/early-access.jsonl`, on the `runtime-data` volume (`deploy/docker-compose.yml`), so it survives `up --build` |
-| `EARLY_ACCESS_PER_MIN` | sign-ups per minute per IP, on top of `RATE_LIMIT_PER_MIN` (default 5; `0` off) |
-
-Two web forms feed the list. The submission build (`NEXT_PUBLIC_SUBMISSION_MODE` unset or `1`, what accnomos.com
-serves) shows the neutral "Get 3 months free" form (`/public/sign-up`, no launch wording) on the landing page and on
-`/join`, the page the social posts link to; the pre-launch build (`0`) shows its own "Get 3 months free at launch" form
-(`/public/early-access`) on the landing page and the neutral one on `/join`. Each record stores the consent wording the
-person ticked. **`EARLY_ACCESS_ENABLED=1` must be set on the live runtime**, or every form says sign-ups are not open.
+`EARLY_ACCESS_FILE` names the list, JSON lines. Default `/data/early-access.jsonl`, on the `runtime-data` volume
+(`deploy/docker-compose.yml`), so it survives `up --build`.
 
 **Owner tools** (no web admin; run on the server, inside the runtime container):
 
@@ -246,22 +283,20 @@ docker compose -f deploy/docker-compose.yml exec runtime python -m app.early_acc
 
 **Rules for the list** (these are what the privacy page says; changing them means changing it first):
 
-1. **One email at launch**, from Accnomos / Zaytuna Business Services Ltd, saying who it is from, with the 3-months
-   offer and a working unsubscribe (a reply-to address you read, or a link). No newsletters, no other products, no
+1. **One email**, from Accnomos / Zaytuna Business Services Ltd, saying who it is from, saying the app is open, with
+   a working unsubscribe (a reply-to address you read, or a link). No newsletters, no other products, no
    sharing or selling the list. Anything more needs fresh consent.
-2. **Unsubscribe = delete.** Anyone who asks (reply, email to zohaibsharif@gmail.com) is removed with `delete --email`.
-3. **Retention:** delete the whole list 12 months after launch (November 2027), except people who became customers
+2. **Unsubscribe = delete.** Anyone who asks (reply, email to admin@zaytunauk.co.uk) is removed with `delete --email`.
+3. **Retention:** delete the whole list by the end of November 2027, except people who became customers
    (their account then has its own basis). `export` first if you need the converted ones, then
    `docker compose exec runtime rm /data/early-access.jsonl`.
-4. **Bulk email provider:** if you use one for the launch email, it is your processor: use one with a UK GDPR data
+4. **Bulk email provider:** if you use one for that email, it is your processor: use one with a UK GDPR data
    processing agreement, upload only the email column, and delete the upload afterwards. Name it on the privacy
    page before you upload.
-5. **Backups** of the volume hold the list too: keep them encrypted and apply the same 12-month deletion.
+5. **Backups** of the volume hold the list too: keep them encrypted and apply the same deletion date.
 
-The record per sign-up: email (trimmed, lower-cased), name (optional), business type, how they heard (optional), the
-consent flag and its exact wording, the page they signed up on, and the time in UTC. No IP address is stored (the
-rate limit is in memory only). A repeat sign-up appends a newer line; the newest wins and the first time is kept.
-The form gives the same answer for new and repeat addresses, so it cannot be used to test who is on the list.
+Each record holds the email, name (optional), business type, how they heard (optional), the consent wording they ticked,
+the page and the time in UTC. No IP address is stored.
 
 ## 7. The AI provider chain (runtime)
 

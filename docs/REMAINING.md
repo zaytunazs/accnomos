@@ -41,7 +41,7 @@ Severity:
 | Low | The runtime reaches the relay from one IP, so every user's VAT checks share the relay's per-IP limit (60 a minute by default). The `/vat` page copy still says "(sandbox)" and must follow `/health`'s `sandbox` flag before going live. |
 | Low | A VAT check on a Review card is kept only when a contact already has that VAT number; for a brand-new supplier it is cached in the runtime process for 24 h and checked again after a restart. |
 | Low | `?today=` on `/books/vat` and `/books/vat/periods` moves "current" and `can_submit`; the web gate is advisory. |
-| Low | No flat-rate scheme, annual accounting scheme or fuel scale-charge calculation. |
+| Low | No fuel scale-charge calculation. |
 
 ## Bank statements
 

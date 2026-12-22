@@ -465,7 +465,10 @@ async def account_view(reg: Registry, acc: Row, own: bool, gauges: Mapping[str, 
         "limits": limits_for(acc, plans),
         "own_ai": own,
         "upgrade_url": upgrade_url(),
-        "payments_provider": payments.provider(),
+        # a subscription exists (its first payment may still be ahead, or it may be set to end)
+        "subscribed": bool(acc.get("stripe_subscription_id")),
+        "payments_provider": payments.for_account(acc),
+        "payments_providers": list(payments.offered()),
     }
 
 

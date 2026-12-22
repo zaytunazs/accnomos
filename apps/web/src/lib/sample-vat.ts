@@ -71,7 +71,7 @@ export const box4SampleRows: VatSampleRow[] = [
 export const vatMeta = {
   period: "Period 1 Jul – 30 Sep 2026 · key 26A3 · due 7 Nov",
   title: "VAT return · Q3 2026",
-  status: "HMRC connected (sandbox) · obligation open",
+  status: "Ready to file",
   box4Entries: 41,
   totalEntries: 55,
 };

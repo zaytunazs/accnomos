@@ -8,7 +8,7 @@ import { billingApi } from "@/lib/billing-api";
 import { TOPUP_DOCS, TOPUP_PENCE, money } from "@/lib/billing";
 import { PLAN_LIMIT_EVENT, currentPlanLimit, dismissPlanLimit, planLimitMessage, refusalTitle, topUpHelps, type BillingRefusal } from "@/lib/plan-limit";
 import { track } from "@/lib/analytics";
-import { takesPayments } from "@/lib/payments";
+import { PAY_WITH, payChoices, type PaidProvider } from "@/lib/payments";
 
 /**
  * The one dialog for HTTP 402 (lib/plan-limit.ts handlePlanLimit, called from lib/runtime.ts for every failed call):
@@ -18,17 +18,14 @@ import { takesPayments } from "@/lib/payments";
 export default function PlanLimitDialog() {
   const account = useAccount();
   // A top-up is offered only when the runtime takes payments (lib/payments.ts); asked once, when the dialog first opens.
-  const [pays, setPays] = useState(false);
-  const [paypal, setPaypal] = useState(false);
+  const [choices, setChoices] = useState<PaidProvider[]>([]);
+  const pays = choices.length > 0;
   useEffect(() => {
     if (!account) return;
     billingApi
       .account(account)
-      .then((a) => {
-        setPays(a.configured && takesPayments(a.payments_provider));
-        setPaypal(a.configured && a.payments_provider === "paypal");
-      })
-      .catch(() => setPays(false));
+      .then((a) => setChoices(a.configured ? payChoices(a) : []))
+      .catch(() => setChoices([]));
   }, [account]);
   const [info, setInfoState] = useState<BillingRefusal | null>(() => currentPlanLimit());
   const setInfo = (v: BillingRefusal | null) => {
@@ -52,13 +49,13 @@ export default function PlanLimitDialog() {
 
   if (!info) return null;
 
-  async function topUp() {
+  async function topUp(provider?: PaidProvider) {
     if (!account) return;
     setBusy(true);
     setError(null);
     try {
       track("topup_click", { source: "limit_dialog" });
-      const { url } = await billingApi.topup(account);
+      const { url } = await billingApi.topup(account, provider);
       window.location.assign(url);
     } catch (e) {
       setError((e as Error).message);
@@ -86,11 +83,12 @@ export default function PlanLimitDialog() {
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-2">
-          {pays && topUpHelps(info) && (
-            <button type="button" className={primaryButton} disabled={busy || !account} onClick={topUp}>
-              Buy {TOPUP_DOCS} documents for {money(TOPUP_PENCE)}{paypal ? " with PayPal" : ""}
-            </button>
-          )}
+          {topUpHelps(info) &&
+            choices.map((p) => (
+              <button key={p} type="button" className={primaryButton} disabled={busy || !account} onClick={() => void topUp(choices.length > 1 ? p : undefined)}>
+                Buy {TOPUP_DOCS} documents for {money(TOPUP_PENCE)}{choices.length > 1 || p === "paypal" ? ` ${PAY_WITH[p]}` : ""}
+              </button>
+            ))}
           <Link href="/settings#plan-billing" onClick={() => setInfo(null)} className={`${pays && topUpHelps(info) ? secondaryButton : primaryButton} inline-flex items-center`}>
             {info.code === "read_only" ? "Choose a plan" : pays ? "Upgrade or change plan" : "See your plan"}
           </Link>

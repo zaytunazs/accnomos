@@ -271,6 +271,9 @@ def providers_from_env(wanted: list[str], env: dict[str, str] | None = None) -> 
     env = dict(os.environ if env is None else env)
     env["STT_PROVIDERS"] = ",".join(wanted)
     env.pop("ACCNOMOS_TEST_MODE", None)
+    # The runtime has a default address for its own speech service; an eval runs only against one that was named.
+    if not (env.get("SPARK_WHISPER_URL") or env.get("STT_BASE")):
+        env["STT_PROVIDERS"] = ",".join(n for n in wanted if n != "whisper") or "none"
     got = stt_mod.chain(None, env)
     names = {p.name for p in got}
     return got, [n for n in wanted if n not in names]

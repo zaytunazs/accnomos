@@ -21,9 +21,9 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.billing import payments, stripe_api
 from app.billing import plans as P
 from app.billing import service as S
-from app.billing import stripe_api
 from app.billing.registry import Registry, Row
 
 log = logging.getLogger("accnomos.billing")
@@ -92,6 +92,8 @@ async def _dispatch(reg: Registry, event_type: str, obj: dict[str, Any]) -> bool
         return await _subscription(reg, obj, deleted=event_type.endswith(".deleted"))
     if event_type == "invoice.payment_failed":
         acc = await _account_for(reg, obj)
+        if acc is not None and payments.of_subscription(acc.get("stripe_subscription_id")) == "paypal":
+            return False  # they pay with PayPal now: an old Stripe invoice says nothing about the plan
         if acc is not None and acc.get("status") in ("active", "trialing"):
             await reg.update_account(acc["id"], {"status": "past_due"})
             S.forget(acc)
@@ -114,6 +116,13 @@ async def _checkout_completed(reg: Registry, obj: dict[str, Any]) -> bool:
         return True
     if obj.get("mode") != "subscription":
         return False
+    new, current = str(obj.get("subscription") or ""), acc.get("stripe_subscription_id")
+    if new and current and current != new:
+        client = stripe_api.client()
+        if client is not None and (await client.subscription(new)).get("status") in ("active", "trialing", "past_due"):
+            await client.set_cancel_at_period_end(new, True)
+            await _note_duplicate(reg, acc, "stripe", new)
+        return False
     patch: Row = {}
     if obj.get("customer") and not acc.get("stripe_customer_id"):
         patch["stripe_customer_id"] = str(obj["customer"])
@@ -127,6 +136,15 @@ async def _checkout_completed(reg: Registry, obj: dict[str, Any]) -> bool:
     return True
 
 
+async def _note_duplicate(reg: Registry, acc: Row, provider: str, sub_id: str) -> None:
+    """Someone finished a second checkout (say PayPal, with a Stripe page still open in another tab). The first
+    subscription stays; the second was just stopped from renewing, and the admin's record of the account says so,
+    because a payment already taken for it has to be refunded by hand."""
+    log.error("second subscription for account %s stopped (%s): refund any payment", acc["id"], provider)
+    detail = {"provider": provider, "subscription": sub_id, "note": "Stopped renewing. Refund any payment taken."}
+    await reg.add_audit("system", acc["id"], "duplicate_subscription", detail)
+
+
 async def _subscription(reg: Registry, sub: dict[str, Any], deleted: bool) -> bool:
     acc = await _account_for(reg, sub)
     if acc is None:
@@ -135,6 +153,8 @@ async def _subscription(reg: Registry, sub: dict[str, Any], deleted: bool) -> bo
     current = acc.get("stripe_subscription_id")
     if current and current != sub.get("id"):
         return False  # an older subscription: only the current one speaks for the account
+    if deleted and not current:
+        return False  # already ended here, or never ours (a second checkout that was stopped)
     items = ((sub.get("items") or {}).get("data") or [{}])[0] or {}
     price = items.get("price") or {}
     meta = sub.get("metadata") or {}
@@ -172,7 +192,7 @@ async def _subscription(reg: Registry, sub: dict[str, Any], deleted: bool) -> bo
 
 
 # --------------------------------------------------------------------------- #
-# PayPal (PAYMENTS_PROVIDER=paypal; app/billing/paypal_api.py)
+# PayPal (app/billing/paypal_api.py)
 # --------------------------------------------------------------------------- #
 #
 # Verified with PayPal before this runs (routes.paypal_webhook). Idempotent by event id in the same table as Stripe's
@@ -214,6 +234,8 @@ async def handle_paypal(reg: Registry, client: Any, payload: bytes) -> dict[str,
 
 async def _paypal_dispatch(reg: Registry, client: Any, event_type: str, res: dict[str, Any]) -> bool:
     if event_type in ("BILLING.SUBSCRIPTION.ACTIVATED", "BILLING.SUBSCRIPTION.UPDATED"):
+        if event_type.endswith("ACTIVATED") and await _paypal_duplicate(reg, client, res):
+            return False
         return await _paypal_subscription(reg, res)
     if event_type in ("BILLING.SUBSCRIPTION.CANCELLED", "BILLING.SUBSCRIPTION.EXPIRED"):
         return await _paypal_ended(reg, res, expired=event_type.endswith("EXPIRED"))
@@ -229,6 +251,19 @@ async def _paypal_dispatch(reg: Registry, client: Any, event_type: str, res: dic
     if event_type == "CHECKOUT.ORDER.APPROVED":
         return await _paypal_topup(reg, client, res)
     return False
+
+
+async def _paypal_duplicate(reg: Registry, client: Any, res: dict[str, Any]) -> bool:
+    """True when this newly approved subscription is a second one (see _note_duplicate); it is cancelled at PayPal."""
+    sub_id = str(res.get("id") or "")
+    acc = await reg.get_account(str(res["custom_id"])) if res.get("custom_id") else None
+    current = acc.get("stripe_subscription_id") if acc else None
+    if acc is None or not sub_id or not current or current == sub_id:
+        return False
+    if (await client.subscription(sub_id)).get("status") == "ACTIVE":  # not a late event for one already ended
+        await client.cancel(sub_id, "The account already has a subscription")
+        await _note_duplicate(reg, acc, "paypal", sub_id)
+    return True
 
 
 async def _paypal_account(reg: Registry, res: dict[str, Any], sub_id: str) -> Row | None:

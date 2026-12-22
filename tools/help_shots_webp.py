@@ -24,7 +24,7 @@ OUT = ROOT / "apps/web/public/help"
 # Checked by OCR on 11 Nov 2026: no vendor or model names in these.
 REUSED = [
     "connect-books-1", "connect-books-2", "connect-books-4", "review-approve-1", "review-approve-2",
-    "reconcile-bank-1", "reconcile-bank-2", "reconcile-bank-3", "vat-return-1", "vat-return-2", "vat-return-4",
+    "reconcile-bank-1", "reconcile-bank-2", "reconcile-bank-3", "vat-return-1", "vat-return-2",
 ]  # fmt: skip
 BANNED = re.compile(r"(?i:\bmeta\b|\bmuse\b|glimmer|llama|anthropic|claude|openai|qwen|whisper)|\bSAM\b")
 

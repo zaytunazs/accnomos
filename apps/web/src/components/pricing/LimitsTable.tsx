@@ -1,9 +1,12 @@
-import { LIMIT_ROWS, PLAN_CODES, PLAN_NAMES, limitCell, type RtPlan } from "@/lib/billing";
+import { PLAN_CODES, PLAN_NAMES, limitCell, limitRows, type RtPlan } from "@/lib/billing";
+import { LIVE_BANK_FEEDS, LIVE_EBAY } from "@/lib/live-features";
+
+const ROWS = limitRows({ bankFeeds: LIVE_BANK_FEEDS, marketplaces: LIVE_EBAY });
 
 /** The limits table of docs/billing/PLANS_AND_CONTRACT.md: one row per limit, one column per plan (live values from GET /plans when it answers). */
 export default function LimitsTable({ plans }: { plans?: RtPlan[] }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+    <div role="region" aria-label="Plan limits" tabIndex={0} className="overflow-x-auto rounded-2xl border border-border bg-white">
       <table className="w-full min-w-[34rem] border-collapse text-left text-[15px]" data-limits-table="">
         <caption className="sr-only">What each plan includes</caption>
         <thead>
@@ -15,7 +18,7 @@ export default function LimitsTable({ plans }: { plans?: RtPlan[] }) {
           </tr>
         </thead>
         <tbody>
-          {LIMIT_ROWS.map((row) => (
+          {ROWS.map((row) => (
             <tr key={row.label} className="border-b border-border last:border-0">
               <th scope="row" className="px-4 py-3 font-semibold">
                 {row.label}

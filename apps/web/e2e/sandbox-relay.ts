@@ -26,7 +26,7 @@ export async function routeSandboxRelay(page: Page, opts: { testUser?: "ok" | "u
     } catch {
       /* no body */
     }
-    calls.push({ path, body });
+    if (path !== "/hmrc/status") calls.push({ path, body }); // asked by every page that offers filing
     const headers = { "Access-Control-Allow-Origin": "*" };
     const json = (status: number, b: unknown) => route.fulfill({ status, json: b, headers });
     const envelope = (hmrc: unknown) => ({

@@ -5,10 +5,11 @@
  * in e2e without a backend. It answers in the runtime's shapes (docs/billing/api_shapes.json). Only a
  * NEXT_PUBLIC_TEST_MODE=1 build imports it. State lives in localStorage under `accnomos.test.billing` (a spec may seed it
  * with addInitScript): {account?: partial RtAccount, admin?: boolean, configured?: false (billing off)}. Payments are
- * off as on a default runtime; `{account: {payments_provider: "stripe"}}` turns them on.
+ * off as on a default runtime; `{account: {payments_provider: "stripe"}}` turns them on (with `payments_providers` for a choice).
  * Every call is recorded under `accnomos.test.billing.calls` so a spec can check what the page sent.
  */
 import { DEFAULT_PLANS, TRIAL_DAYS, type RtAccount, type RtAccountAnswer } from "./billing";
+import { readProviders } from "./payments";
 
 const KEY = "accnomos.test.billing";
 const CALLS = "accnomos.test.billing.calls";
@@ -59,7 +60,9 @@ function account(): RtAccount {
     limits,
     own_ai: false,
     upgrade_url: `${window.location.origin}/settings/billing`,
+    subscribed: false,
     payments_provider: "none",
+    payments_providers: readProviders(saved.payments_provider),
     ...saved,
   };
 }
@@ -235,6 +238,11 @@ export async function fakeCall<T>(fullPath: string, method: string, body?: unkno
     return out(c);
   }
   if (path === "/admin/plans") return out(plans);
+  if (path === "/admin/plans/sync-stripe") {
+    const missing = plans.filter((p) => !p.stripe_price_month);
+    for (const p of missing) patch(p, { stripe_price_month: `price_${String(p.code)}_m`, stripe_price_year: `price_${String(p.code)}_y` });
+    return out({ ok: true, created: Object.fromEntries(missing.map((p) => [p.code, {}])) });
+  }
   m = /^\/admin\/plans\/([^/]+)$/.exec(path);
   if (m) {
     const p = plans.find((x) => x.code === m![1]);

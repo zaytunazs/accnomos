@@ -46,6 +46,9 @@ def _fakes(monkeypatch: pytest.MonkeyPatch):
     online_fakes.install("https://fake.example")
     FAKES.merchants[online_fakes.PAYPAL_MERCHANT] = {"merchant_id": online_fakes.PAYPAL_MERCHANT}
     monkeypatch.setattr(bp, "london_today", lambda: TODAY)
+    # the clock goes with TODAY, so payouts count towards TODAY's month whatever the real date is
+    shift = datetime.combine(TODAY, now().time(), now().tzinfo) - now()
+    monkeypatch.setattr(bp, "now", lambda: now() + shift)
     yield
     payment_providers.TRANSPORT = None
 

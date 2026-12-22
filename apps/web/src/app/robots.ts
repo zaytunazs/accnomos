@@ -33,7 +33,6 @@ const DISALLOWED = [
   "/accountant",
   "/connect",
   "/demo",
-  "/judges",
   "/auth",
   "/support",
 ];

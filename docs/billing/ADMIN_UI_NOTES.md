@@ -49,11 +49,12 @@ So a key renamed on either side fails CI. The readers (`admin.ts`) still never t
    how it went.
 
 10. **Payments are off by default** (`PAYMENTS_PROVIDER`, runtime `app/billing/payments.py`; web `src/lib/payments.ts`):
-    `none` unless set to `stripe`. `GET /account` carries `payments_provider`; with `none` Plan & billing shows the
+    `none`, or a list such as `stripe,paypal`. `GET /account` carries `payments_provider` (who handles this account),
+    `payments_providers` (what the customer can choose) and `subscribed`; with `none` Plan & billing shows the
     plans, the trial and promo codes with a neutral note instead of Upgrade, Manage card & invoices, the checkout promo
     field and the top-up; the 402 dialog offers no top-up; 402 `detail` sentences give no buying advice; checkout,
     portal and top-up answer 503; no page names a payment company (`/pricing` and `/privacy` follow
-    `NEXT_PUBLIC_PAYMENTS_PROVIDER`). The Stripe code is unchanged behind the flag; another provider is one more name
+    `NEXT_PUBLIC_PAYMENTS_PROVIDER`). Another provider is one more name
     in both `payments` modules plus its own module beside `stripe_api.py`.
 
 The admin link shows in the account menu only when `GET /admin/metrics` succeeds; every `/admin/*` page checks it again.

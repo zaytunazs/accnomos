@@ -1,7 +1,7 @@
 # Reconcile bank lines
 
 Who this is for: an owner matching a bank statement against the books. Import
-a statement CSV, or connect a bank feed in the sandbox; matching never posts
+a statement CSV, or connect a bank feed where it is offered; matching never posts
 anything on its own.
 
 1. Open **Bank** (`/bank`). The tiles show the **Reconciled to date**, how

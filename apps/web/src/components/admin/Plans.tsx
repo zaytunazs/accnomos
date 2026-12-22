@@ -29,11 +29,37 @@ export function parseLimit(text: string): LimitValue | undefined {
 
 function Body({ account }: { account: AccountInfo }) {
   const { data, error, reload } = useLoad(() => adminApi.plans(account), [account]);
+  const [syncing, setSyncing] = useState(false);
+  const [synced, setSynced] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const missing = data?.some((p) => !p.stripe_price_month || !p.stripe_price_year);
+
+  async function sync() {
+    setSyncing(true);
+    setSyncError(null);
+    try {
+      const names = Object.keys((await adminApi.syncStripePrices(account)).created);
+      setSynced(names.length ? `Stripe prices made for ${names.join(", ")}.` : "Every plan already has its Stripe prices.");
+      reload();
+    } catch (e) {
+      setSyncError((e as Error).message);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   return (
     <>
-      <ErrorLine error={error} />
+      <ErrorLine error={error ?? syncError} />
+      {synced && <p role="status" className={`${card} text-sm font-bold text-teal-dark`}>{synced}</p>}
+      {missing && (
+        <div className={`${card} flex flex-wrap items-center gap-3 text-sm`}>
+          <span>Some plans have no Stripe price yet, so they can&apos;t be bought by card.</span>
+          <button type="button" className={primaryButton} disabled={syncing} onClick={() => void sync()}>{syncing ? "Making prices…" : "Sync prices to Stripe"}</button>
+        </div>
+      )}
       <p className={`${card} text-sm text-muted`}>
-        Prices are shown ex VAT. A price change creates a new Stripe price; it does not move existing subscribers by itself. Type <em>unlimited</em> or a number for each count, <em>yes</em> or <em>no</em> for multi_currency and projects, and <em>email</em> or <em>priority_email</em> for support.
+        Prices are shown ex VAT. A price change creates a new Stripe price; it does not move existing subscribers by itself. PayPal keeps charging the old price until new PayPal plans are made on the server (docs/PRODUCTION.md 3c). Type <em>unlimited</em> or a number for each count, <em>yes</em> or <em>no</em> for multi_currency and projects, and <em>email</em> or <em>priority_email</em> for support.
       </p>
       {data?.map((p) => <PlanCard key={p.code} plan={p} account={account} onSaved={reload} />)}
     </>

@@ -4,14 +4,13 @@ import { expect, signIn, test } from "./fixtures";
 import { PAGES } from "./pages";
 
 /**
- * The submission build (NEXT_PUBLIC_SUBMISSION_MODE unset or "1", the e2e default) shows nothing pre-launch on any
- * page: no "Early access / testers", "coming soon", "beta", "launching", launch date or early-adopter list. Each page
- * is read whole (title, meta description, all text in the DOM including closed menus, and accessible names held in
- * attributes); scripts are left out because test builds carry the pre-launch branch for specs that flip the mode.
+ * No page makes the product look unfinished: no "coming soon", "beta", "launching", "early access", launch date or
+ * hackathon. Each page is read whole (title, meta description, all text in the DOM including closed menus, and
+ * accessible names held in attributes).
  * The production export is checked file by file in CI (scripts/prelaunch-words.mjs).
  * The same read also finds no vendor or product name of a model, tool, engine, host or hardware (THIRD_PARTY_NAMES in
  * scripts/prelaunch-words.mjs): models are "the hosted model", "the local open-weights model" and so on, on every
- * public or judge-facing page.
+ * public page.
  */
 
 async function pageWords(page: Page): Promise<string> {
@@ -31,7 +30,7 @@ async function sweep(page: Page, route: string) {
   await expect(page.locator("main").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   const words = await pageWords(page);
-  expect(prelaunchHits(words, NOT_YET_WORDS), `${route}: pre-launch wording`).toEqual([]);
+  expect(prelaunchHits(words, NOT_YET_WORDS), `${route}: unfinished-product wording`).toEqual([]);
   expect(prelaunchHits(words, THIRD_PARTY_NAMES), `${route}: vendor or model names`).toEqual([]);
 }
 
@@ -50,8 +49,7 @@ async function sweepSettingsTabs(page: Page) {
   }
 }
 
-test.describe("submission mode: no pre-launch wording", () => {
-  test.skip(process.env.NEXT_PUBLIC_SUBMISSION_MODE === "0", "pre-launch build");
+test.describe("no unfinished-product wording", () => {
   // One test reads every page in turn (about 1.5 s each, waiting for the network to settle): the budget grows with the list.
   test.describe.configure({ timeout: Math.max(90_000, PAGES.length * 4_000) });
 
