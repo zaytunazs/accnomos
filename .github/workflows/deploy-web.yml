@@ -21,8 +21,11 @@ jobs:
       NEXT_PUBLIC_RUNTIME_URL: https://api.accnomos.com
       NEXT_PUBLIC_RELAY_URL: https://api.accnomos.com
       NEXT_PUBLIC_TEST_MODE: "" # the fake sign-in (src/lib/msal-test.ts) is for e2e builds only
-      # 1 = the judged site (no launch date or "coming soon"); set the repo variable SUBMISSION_MODE=0 after judging.
-      NEXT_PUBLIC_SUBMISSION_MODE: ${{ vars.SUBMISSION_MODE || '1' }}
+      # What the site says customers can connect: set a repo variable to 1 only once the server has the provider's live
+      # credentials (docs/PRODUCTION.md).
+      NEXT_PUBLIC_LIVE_PAYPAL: ${{ vars.LIVE_PAYPAL || '' }}
+      NEXT_PUBLIC_LIVE_BANK_FEEDS: ${{ vars.LIVE_BANK_FEEDS || '' }}
+      NEXT_PUBLIC_LIVE_EBAY: ${{ vars.LIVE_EBAY || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

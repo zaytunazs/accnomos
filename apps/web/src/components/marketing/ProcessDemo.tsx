@@ -58,7 +58,7 @@ const STEPS: Step[] = [
   },
   {
     title: "The VAT box fills",
-    body: "Code adds the £8.65 to Box 4 of that period's return, and Box 5 follows. Sending it to HMRC is sandbox only for now.",
+    body: "Code adds the £8.65 to Box 4 of that period's return, and Box 5 follows. The bridging file for your return carries the same figures.",
     src: "/shots/step-5-vat.webp",
     width: 816,
     height: 510,

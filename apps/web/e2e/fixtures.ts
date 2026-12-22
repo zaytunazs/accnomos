@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { RUNTIME_URL } from "./env.mjs";
 
+/** Shows HMRC's sandbox flow, which customers see greyed out (src/lib/hmrc-status.ts). Call before the page is opened. */
+export async function hmrcSandbox(page: Page): Promise<void> {
+  await page.addInitScript(() => window.localStorage.setItem("accnomos.test.hmrc-sandbox", "1"));
+}
+
 /** The fake account in src/lib/msal-test.ts. */
 export const USER = "sam@sambuilds.example";
 export const GOLD = "001_standard"; // Novex Office Supplies Ltd, 14 Aug 2026: net £43.25, VAT £8.65, total £51.90

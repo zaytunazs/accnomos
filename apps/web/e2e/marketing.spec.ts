@@ -7,7 +7,7 @@ import { createBooksFolder, expect, signIn, test } from "./fixtures";
  * same routes are the app.
  */
 
-const CONTACT = "zohaibsharif@gmail.com";
+const CONTACT = "admin@zaytunauk.co.uk";
 
 async function noSidewaysScroll(page: Page, path: string) {
   const { scroll, client } = await page.evaluate(() => ({
@@ -78,9 +78,9 @@ test.describe("landing page at 1280 px", () => {
     await page.goto("/#faq");
     const q = page.getByText("Does it file to HMRC?");
     await q.click();
-    await expect(page.getByText(/sandbox only, for VAT and for self-employed Income Tax/)).toBeVisible();
+    await expect(page.getByText(/button is greyed out, for VAT and for Income Tax/)).toBeVisible();
     await q.click();
-    await expect(page.getByText(/sandbox only, for VAT and for self-employed Income Tax/)).toBeHidden();
+    await expect(page.getByText(/button is greyed out, for VAT and for Income Tax/)).toBeHidden();
     await expect(page.getByRole("region", { name: "What is tested, and what is not" })).toHaveCount(0);
     await expect(page.getByText("Unit-tested only, not called live")).toHaveCount(0);
   });
@@ -156,7 +156,7 @@ test.describe("process animation", () => {
 test.describe("at 360 px", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  for (const path of ["/", "/how-it-works", "/privacy", "/terms", "/demo", "/judges", "/join"]) {
+  for (const path of ["/", "/how-it-works", "/privacy", "/terms", "/demo", "/join", "/pricing"]) {
     test(`${path}: no sideways scroll`, async ({ page }) => {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
@@ -214,9 +214,9 @@ test.describe("Ask about Accnomos", () => {
     await chat.getByRole("button", { name: "Where are my books stored?" }).click();
     const log = chat.getByRole("list", { name: "Conversation" });
     await expect(log).toHaveAttribute("aria-live", "polite");
-    await expect(log).toContainText("Your books live in your own Microsoft OneDrive");
+    await expect(log).toContainText("Your books live in your own cloud storage");
     await expect(log).toContainText("Test stub answer: no real model ran.");
-    await expect(log).toContainText("Based on our notes: Your data stays in your OneDrive");
+    await expect(log).toContainText("Based on our notes: Your data stays in your own storage");
 
     await input.fill("What's the weather in Paris tomorrow?");
     await input.press("Enter");

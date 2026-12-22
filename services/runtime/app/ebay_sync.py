@@ -73,6 +73,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import BaseModel, Field
 
 from accnomos_connectors.base import ConflictError
+from app import sandbox_services
 from app.ai.config import is_test_mode
 from app.books import SYSTEM, Books, now, today
 from app.checks import normalise_vat_number
@@ -148,6 +149,8 @@ def config() -> tuple[EbayConfig | None, bytes | None, str | None]:
     which = os.getenv("EBAY_ENV", "sandbox").strip().lower()
     if which not in ("sandbox", "production"):
         return None, None, "Connecting eBay is switched off: EBAY_ENV is sandbox or production."
+    if which == "sandbox" and (why := sandbox_services.refusal("ebay")):
+        return None, None, why
     hosts = PRODUCTION if which == "production" else SANDBOX
     return EbayConfig(env["EBAY_CLIENT_ID"], env["EBAY_CLIENT_SECRET"], env["EBAY_RUNAME"], hosts), key, None
 

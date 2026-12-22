@@ -55,6 +55,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field
 
 from accnomos_ledger.events import LedgerEvent, Line, VatCode
+from app import sandbox_services
 from app.ai.config import is_test_mode
 from app.books import SYSTEM, Books, now
 from app.invoicing import (
@@ -136,6 +137,12 @@ def public_base() -> str:
     return os.getenv("RUNTIME_PUBLIC_URL", "").rstrip("/") or f"http://127.0.0.1:{os.getenv('PORT', '8780')}"
 
 
+def _unless_refused[C: (StripeConfig, PayPalConfig)](cfg: C, provider: str) -> tuple[C | None, str | None]:
+    """Sandbox credentials are for the demo: a customer's own books get the reason instead (app/sandbox_services.py)."""
+    why = sandbox_services.refusal(provider) if cfg.test_mode else None
+    return (None, why) if why else (cfg, None)
+
+
 def stripe_config() -> tuple[StripeConfig | None, str | None]:
     """(config, None) when Stripe payment links can be used, else (None, why not, in a sentence)."""
     if is_test_mode():
@@ -163,13 +170,13 @@ def stripe_config() -> tuple[StripeConfig | None, str | None]:
         )
         if not cfg.test_mode:  # direct mode puts everyone's payments in one account: never with a live key
             return None, "Direct mode only runs with a Stripe test key (sk_test_…)."
-        return cfg, None
+        return _unless_refused(cfg, "stripe")
     if not (key and cid and redirect):
         return None, "Stripe payment links are not set up on this server yet."
     cfg = StripeConfig(secret_key=key, client_id=cid, redirect_uri=redirect)
     if not cfg.test_mode and not live_allowed():
         return None, "This server has a live Stripe key, but payment links only run in test mode here."
-    return cfg, None
+    return _unless_refused(cfg, "stripe")
 
 
 def paypal_config() -> tuple[PayPalConfig | None, str | None]:
@@ -208,7 +215,7 @@ def paypal_config() -> tuple[PayPalConfig | None, str | None]:
         )
         if not cfg.test_mode:  # direct mode puts everyone's payments in one account: never against the live API
             return None, "Direct mode only runs against PayPal's sandbox."
-        return cfg, None
+        return _unless_refused(cfg, "paypal")
     if not all(env.values()):
         return None, "PayPal payment links are not set up on this server yet."
     cfg = PayPalConfig(
@@ -221,7 +228,7 @@ def paypal_config() -> tuple[PayPalConfig | None, str | None]:
     )
     if not cfg.test_mode and not live_allowed():
         return None, "This server points at PayPal's live API, but payment links only run in the sandbox here."
-    return cfg, None
+    return _unless_refused(cfg, "paypal")
 
 
 def _need_stripe() -> StripeConfig:

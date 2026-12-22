@@ -39,12 +39,12 @@ def test_expected_key_phrases_come_from_the_docs() -> None:
             assert any(a in corpus for a in g), f"{c.id} {c.prompt!r}: none of {g} is in README.md or docs/"
 
 
-def test_hmrc_questions_are_about_sandbox_status() -> None:
+def test_hmrc_questions_are_about_the_greyed_out_filing() -> None:
     hmrc = [c for c in pc.CASES if c.cat == "hmrc"]
     assert len(hmrc) >= 5
     flat = {a for c in hmrc for g in c.must for a in g}
-    assert "sandbox" in flat and any("not been run" in a or "untested" in a for a in flat)
-    assert sum(1 for c in hmrc if any("sandbox" in g for g in c.must)) >= 4
+    assert "bridging" in flat and "not available" in flat and "sandbox" not in flat
+    assert sum(1 for c in hmrc if any("bridging" in g for g in c.must)) >= 4
 
 
 def test_every_source_file_named_exists() -> None:

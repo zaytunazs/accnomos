@@ -29,13 +29,13 @@ test("/pricing: three plans, VAT, the toggle, the limits table and the trial cal
   const row = (name: string) => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name }) });
   await expect(row("AI-read documents")).toContainText("50");
   await expect(row("AI-read documents")).toContainText("1,500");
-  await expect(row("Live bank feeds")).toContainText("Unlimited");
+  await expect(row("Bank statement import")).toContainText("Included");
+  await expect(page.locator("[data-limits-table]")).not.toContainText(/bank feeds|currency|marketplace/i); // nothing a customer can't use
   await expect(row("Support")).toContainText("Priority email");
 
   await expect(page.getByRole("link", { name: "Start your 3-month free trial — no card needed" }).first()).toHaveAttribute("href", /\/connect/);
   await expect(page.getByText(/Bring your own AI/)).toBeVisible();
   await expect(page.getByText(/100 extra AI-read documents cost £3/)).toBeVisible();
-  await expect(page.locator("[data-market-line]")).toContainText("£14 to £56");
 });
 
 test("the home page and menu lead to pricing and no longer mention a waiting list", async ({ page }) => {

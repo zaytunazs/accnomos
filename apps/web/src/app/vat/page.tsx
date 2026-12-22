@@ -297,21 +297,17 @@ export default function VatPage() {
             className="rounded-2xl border border-border bg-white p-5 sm:p-6"
           >
             <h2 id="ready-heading" className="sr-only">
-              Ready to submit
+              Ready to file
             </h2>
             <p className="text-[15px] leading-7">
-              Ready to submit. Figures are calculated by code from{" "}
-              {vatMeta.totalEntries} approved entries and tie to your bank. You
-              will confirm the legal declaration on the next screen, then the
-              return is sent with HMRC&apos;s fraud-prevention headers and the
-              receipt is saved to 06 VAT returns/2026-Q3.
+              Ready to file. Figures are calculated by code from{" "}
+              {vatMeta.totalEntries} approved entries and tie to your bank.
+              Download the calculation sheet, or the file for your bridging
+              software once you are signed in.
             </p>
             <div className="mt-4">
               <SubmitSheet />
             </div>
-            <p aria-live="polite" aria-label="Declaration" className="mt-3 text-[13px] text-muted">
-              Declaration not yet made — you will confirm it before submission.
-            </p>
           </section>
         </div>
       </SignedOutOnly>

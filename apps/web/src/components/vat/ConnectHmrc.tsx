@@ -9,6 +9,7 @@ import { usePickedPeriod } from "@/lib/vat-period";
 import { FOLDER } from "@/lib/folders";
 import { ensureFolder, listChildren, putSmallFile } from "@/lib/graph";
 import { isDemo } from "@/lib/demo";
+import FilingOff from "@/components/filing/FilingOff";
 import { useHmrcStatus } from "@/lib/hmrc-status";
 import {
   clientFacts,
@@ -104,7 +105,7 @@ const btn = "h-11 whitespace-nowrap rounded-xl px-5 text-[15px] font-bold disabl
 const primary = `${btn} bg-teal text-white hover:bg-teal-dark`;
 const secondary = `${btn} border border-border bg-white hover:bg-ground`;
 
-/** "Connect to HMRC" (sandbox, or live when the relay's HMRC_ENV is production): OAuth via the relay, open obligations, and submission of the live return. */
+/** "Connect to HMRC" (greyed out until the relay files live; the sandbox in a sandbox build, lib/hmrc-status.ts): OAuth via the relay, open obligations, and submission of the live return. */
 export default function ConnectHmrc() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [account, setAccount] = useState<AccountInfo | null>(null);
@@ -401,7 +402,8 @@ export default function ConnectHmrc() {
     }
   }
 
-  if (phase === "loading" || phase === "hidden") return null;
+  if (phase === "loading" || phase === "hidden" || !status) return null;
+  if (!status.vatSubmit) return <FilingOff kind="vat" />;
 
   return (
     <section aria-labelledby="hmrc-heading" className="rounded-2xl border border-border bg-white p-5 sm:p-6">

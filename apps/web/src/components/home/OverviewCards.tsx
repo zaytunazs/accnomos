@@ -362,8 +362,7 @@ export function IncomeTaxCard() {
           Dates by code from{" "}
           <a href={i.source_url} className="underline" rel="noreferrer">
             HMRC&apos;s quarterly update deadlines
-          </a>{" "}
-          · updates go to HMRC&apos;s sandbox only
+          </a>
         </p>
       }
     >

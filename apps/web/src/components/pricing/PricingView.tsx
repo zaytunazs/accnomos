@@ -89,10 +89,6 @@ export default function PricingView() {
         <p>
           <strong>Your books stay yours.</strong> They live in your own OneDrive; we keep only your account, plan and usage counts.{PROVIDER_NAME[BUILD_PAYMENTS_PROVIDER] ? ` Payment is taken by ${PROVIDER_NAME[BUILD_PAYMENTS_PROVIDER]}.` : ""}
         </p>
-        <p className="rounded-xl bg-teal-tint p-4" data-market-line="">
-          For comparison, comparable plans from well-known UK accounting software cost about £14 to £56 a month ex VAT, and tools that only read documents charge roughly
-          £0.21 to £0.31 a document. Accnomos Comprehensive is £20 a month and includes 300 (checked 9 November 2026).
-        </p>
       </section>
 
       <p className="mt-8">

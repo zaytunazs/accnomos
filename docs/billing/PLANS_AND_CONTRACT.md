@@ -37,7 +37,7 @@ Comprehensive £55; QuickBooks Simple Start £16, Essentials £38, Plus £56; Sa
 | Income Tax: Self Assessment and quarterly figures | ✓ | ✓ | ✓ |
 | Payroll (employees) | — | Up to 3 | Up to 20 |
 | Autopilot rules | 5 | Unlimited | Unlimited |
-| Multi-currency, projects/job costing | — | — | ✓ |
+| Projects/job costing (multi-currency is not built and not sold) | — | — | ✓ |
 | Support | Email | Email | Priority email |
 
 - **Bring your own AI** (own API key or local model): available on every plan; AI-read documents and Ask become fair

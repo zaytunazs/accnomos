@@ -236,7 +236,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 const SizedBox(height: 10),
                 const Text(
                   'The demo uses fictional sample books and needs no sign-in. '
-                  'HMRC contact is sandbox only.',
+                  'Nothing in it goes to HMRC.',
                   style: TextStyle(
                       color: AccnomosColors.muted, fontSize: 13, height: 1.4),
                 ),

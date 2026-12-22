@@ -410,7 +410,7 @@ account's own OneDrive. A user with several links several accounts; there is sti
   signed in. When MSAL cannot give an account on a device that looks signed in, the bar stays and says *Sign in again*.
   A link shows only when its page is in the build (`apps/web/src/lib/routes.server.ts` lists `src/app` when the static
   export is made) and the profile has its feature, so the menu never links to a 404. Every app page ends with
-  `AppFooter.tsx` (How it works, Help and guides, Privacy, AI models at work, For judges, Contact, version). Signed
+  `AppFooter.tsx` (How it works, Help and guides, Privacy, AI models at work, Contact, version). Signed
   out, the sample's sidebar and phone header stay. `/accountant` with no client open has its own minimal bar.
 * **Back up now and earlier files** (`services/runtime/app/full_backup.py`, `previous_files.py`; `/backups/full`,
   `/files/previous*`): a dated folder `Accnomos Backups/YYYY-MM-DD-HHMM` with the `_System` zip (restorable through

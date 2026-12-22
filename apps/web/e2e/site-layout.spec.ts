@@ -7,7 +7,7 @@ import { PAGES } from "./pages";
  * The one-click demo from the landing page is driven end to end in sandbox.spec.ts (it waits for the seed).
  */
 
-const PUBLIC = new Set(["/", "/how-it-works", "/ai-models", "/privacy", "/terms", "/demo", "/judges", "/join"]); // lib/public-site.ts PUBLIC_PATHS
+const PUBLIC = new Set(["/", "/how-it-works", "/ai-models", "/privacy", "/terms", "/demo", "/join", "/pricing", "/help"]); // lib/public-site.ts PUBLIC_PATHS
 
 test.describe("signed out, / is the marketing home", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -77,8 +77,8 @@ test.describe("signed out, / is the marketing home", () => {
     expect(opacity).toBe("1");
   });
 
-  test("terms, the demo guide and the judges' notes are public pages too", async ({ page }) => {
-    for (const route of ["/terms", "/demo", "/judges"]) {
+  test("terms and the demo guide are public pages too", async ({ page }) => {
+    for (const route of ["/terms", "/demo"]) {
       await page.goto(route);
       await expect(page.getByRole("navigation", { name: "Site" })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);

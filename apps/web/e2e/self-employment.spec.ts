@@ -1,4 +1,4 @@
-import { createBooksFolder, expect, settingsTab, signIn, test } from "./fixtures";
+import { createBooksFolder, expect, hmrcSandbox, settingsTab, signIn, test } from "./fixtures";
 import { RELAY_URL, WEB_URL } from "./env.mjs";
 
 /**
@@ -65,6 +65,7 @@ test("accounting basis: cash by default, traditional kept in the books, and a ca
 });
 
 test("connects, lists obligations, shows the figures, submits with confirmation and shows HMRC's calculation", async ({ page }) => {
+  await hmrcSandbox(page);
   test.setTimeout(60_000); // HMRC asks for 5 s between triggering and reading a calculation
   const calls: string[] = [];
   const sent: Record<string, unknown> = {};

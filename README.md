@@ -3,36 +3,31 @@
 [![CI](https://github.com/zaytunazs/accnomos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zaytunazs/accnomos/actions/workflows/ci.yml?query=branch%3Amain)
 [![Deploy web](https://github.com/zaytunazs/accnomos/actions/workflows/deploy-web.yml/badge.svg?branch=main)](https://github.com/zaytunazs/accnomos/actions/workflows/deploy-web.yml)
 
-**Accounting, intelligently done.** Bookkeeping and MTD VAT for UK small businesses, with PayPal as the way the business gets paid and pays its bills. Entered in the PayPal AI Hackathon (2026).
+**Accounting, intelligently done.** Bookkeeping and MTD VAT for UK small businesses.
 Your books are files in your own OneDrive or Google Drive (no Accnomos database); AI models read and check the paperwork; you approve; code calculates the VAT.
 
-## PayPal AI Hackathon
+## What needs a third party's approval
 
-Accnomos keeps a UK small business's books in its own OneDrive or Google Drive and files VAT to HMRC; PayPal is where it gets paid and pays its bills. The AI proposes, code calculates in pence, and the owner approves every posting.
-
-- **Invoices with PayPal pay links:** PayPal Invoicing v2 (create, send, remind, cancel); a spoken or typed "send X an invoice" adds the link.
-- **Sync PayPal:** Transaction Search turns each PayPal payment into gross, PayPal fee and net, matched to the invoice; an unmatched sale waits for the owner to choose its VAT. A tie-out compares PayPal's balance (Balances API, with PayPal's refresh time) with the books' PayPal account.
-- **Bill pay:** supplier bills paid with PayPal Payouts on or after their due date, after the owner approves (idempotent `sender_batch_id`, so a retry never pays twice). PayPal cannot hold a payout for a future date, so Accnomos pays the next time it is open on or after the due date.
-- **AI search in Ask (typed or spoken):** "there was a PayPal payment last month, around £100 for stationery: how much exactly?" or "did that client pay the arrears? check PayPal". The AI turns the words into a query that code checks; code searches the books, Sync PayPal and PayPal's Transaction Search, and answers with the exact figure, date, payee and whether it is in the books yet (approve it in Sync PayPal). [docs/HONESTY.md](docs/HONESTY.md#ai-search-in-ask-11-nov-2026) says what is searched and what is unverified.
-- **Disputes:** PayPal Disputes v1 with an evidence pack built from the books; the owner approves before anything is sent.
-- **Sandbox only.** Which calls have run against the real PayPal sandbox, and which only against fakes: [docs/HONESTY.md](docs/HONESTY.md). Judges' guide and Devpost texts: [docs/submission/paypal/](docs/submission/paypal/).
-- **Built in the submission period:** the first commit is 26 Oct 2026, inside the PayPal submission period (1 Oct – 12 Nov 2026); see `git log` and [docs/PROVENANCE.md](docs/PROVENANCE.md).
-- **Run the PayPal parts yourself:** create a PayPal Sandbox REST app (Invoicing and Transaction search ticked), then set `PAYPAL_DIRECT=1`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` in `.env` (see `.env.example`); `uv run python tools/payments_sandbox_smoke.py paypal` checks the connection. Test credentials for the live site are in the Devpost testing instructions, not in this repository.
+| Feature | State |
+|---|---|
+| Filing VAT returns to HMRC | Greyed out in the app until HMRC gives Accnomos production credentials. The nine boxes are worked out as usual and **File it yourself** makes a file for bridging software. The code is tested against HMRC's sandbox. |
+| Quarterly Income Tax updates | Greyed out: HMRC has paused approving new software. The figures download as files for MTD software. |
+| PayPal, bank feeds, eBay | Built and tested against each provider's sandbox or fakes. Offered to customers only where the server has live credentials (`docs/PRODUCTION.md`); the demo shows them with test services. |
 
 ## At a glance
 
-- **Works today (tested, mostly on fakes; the AI paths also run live):** upload a receipt → an AI model reads it (on the live server, an open-weights model on our own server first) → code checks + an independent second reading → you approve → immutable ledger event → VAT nine boxes by code → HMRC **sandbox** submission (web) → `Books.xlsx`; plus Ask, bank statements, invoicing, jobs, mileage, pay-run estimates, a day planner and an Android app. One row each in the table below. **Run live on 4 Nov 2026:** the live server's hosted model + local open-weights model chain answering Ask (typed and spoken), the Home summary, the goals note and a scan, speech-to-text, and the image model's receipt crop (`evals/runs/live_checks_2026-11-04/report.md`, `evals/runs/sam_crop_live/report.md`); the Android app on the owner's own phone.
+- **Works today (tested, mostly on fakes; the AI paths also run live):** upload a receipt → an AI model reads it (on the live server, an open-weights model on our own server first) → code checks + an independent second reading → you approve → immutable ledger event → VAT nine boxes by code → a bridging file to submit with → `Books.xlsx`; plus Ask, bank statements, invoicing, jobs, mileage, pay-run estimates, a day planner and an Android app. One row each in the table below. **Run live on 4 Nov 2026:** the live server's hosted model + local open-weights model chain answering Ask (typed and spoken), the Home summary, the goals note and a scan, speech-to-text, and the image model's receipt crop (`evals/runs/live_checks_2026-11-04/report.md`, `evals/runs/sam_crop_live/report.md`); the Android app on the owner's own phone.
 - **Outside the UK:** choose the country, the tax (VAT, GST or sales tax) and its rate, and the currency; bookkeeping, invoices, reports (with a Tax summary) and CSV exports work the same, and HMRC filing stays UK-only.
-- **Not yet:** production HMRC filing, and a run of most features against a real OneDrive; real phone photos in the evals (every accuracy figure is on synthetic documents). `docs/HONESTY.md` lists every known gap.
+- **Not yet:** filing to HMRC's live service, and a run of most features against a real OneDrive; real phone photos in the evals (every accuracy figure is on synthetic documents). `docs/HONESTY.md` lists every known gap.
 - **Run it:** `uv sync --all-packages --all-extras && uv run pytest -q`; `cd apps/web && pnpm install && pnpm run build`; services and web dev servers in `docs/DEV.md`.
 - **Docs:** [Architecture](docs/ARCHITECTURE.md) · [AI models and evals](docs/AI_MODELS.md) · [Demo walkthrough](docs/DEMO.md) · [Honesty](docs/HONESTY.md) · [What remains](docs/REMAINING.md)
 
 ## Try it
 
-- **On the web:** press **Try the demo** on `https://accnomos.com` (no sign-in: your own copy of the fictional books, guide at `/judges`); or sign in with a throwaway Microsoft account and press **Load sample books** for six months of a fictional company (never yet run against a real OneDrive).
+- **On the web:** press **Try the demo** on `https://accnomos.com` (no sign-in: your own copy of the fictional books, guide at `/demo`); or sign in with a throwaway Microsoft account and press **Load sample books** for six months of a fictional company (never yet run against a real OneDrive).
 - **Android:** install the APK from [GitHub Releases](https://github.com/zaytunazs/accnomos/releases) (newest `android-*` release; 0.3.22 with the PayPal screens at [accnomos-0.3.22-27.apk](https://github.com/zaytunazs/accnomos/releases/download/android-0.3.22-27/accnomos-0.3.22-27.apk)), allow installs from your browser, open it and press **Try the company demo** (or **Try the personal demo**): no account needed. The Google Play listing has been submitted and is in Google's review, so the APK is the way to try it now. Smoke-tested on the Android emulator on 4 Nov 2026 (`docs/reviews/final-audit-4nov/REPORT.md`).
 - **Test mode, no accounts:** the web app and runtime with fake storage and a stub AI, so every screen works offline with the fictional sample books; how to start both: [docs/DEV.md](docs/DEV.md).
-- **What is not real yet:** HMRC is sandbox only (the demo's VAT return goes to HMRC's sandbox with a test user HMRC makes for it, run end to end on 4 Nov 2026: `docs/HMRC_SANDBOX_DEMO.md`; never production); the bank feed has run against TrueLayer's sandbox only; the Android app has run on one real phone (the owner's, 4 Nov 2026) and the emulator, no others; most features are tested on fakes. Every gap: [docs/HONESTY.md](docs/HONESTY.md).
+- **What is not real yet:** direct filing to HMRC is switched off (the code has run against HMRC's sandbox: `docs/HMRC_SANDBOX_DEMO.md`); the bank feed has run against TrueLayer's sandbox only; the Android app has run on one real phone (the owner's, 4 Nov 2026) and the emulator, no others; most features are tested on fakes. Every gap: [docs/HONESTY.md](docs/HONESTY.md).
 - **Where it came from:** timestamps, commits per day and how each part was built: [docs/PROVENANCE.md](docs/PROVENANCE.md).
 
 ## Layout
@@ -196,9 +191,7 @@ Not built: production HMRC filing, multi-step planning by a model, filing RTI to
 
 ## Honesty notes
 
-- Everything in this repository was written during the hackathon building period. Pre-existing items: none in the code; the
-  own-server model host setup predates the event and is infrastructure, not product code.
-- Demo data is synthetic and labelled "SAMPLE — FICTIONAL COMPANY". HMRC is sandbox only.
+- Demo data is synthetic and labelled "SAMPLE — FICTIONAL COMPANY". Direct filing to HMRC is switched off.
 - AI coding assistants were used to write code; the AI models listed above are the ones doing the work at runtime.
 - There is no text-to-speech model in the product. Speech in is the speech-to-text model; the hands-free assistant ("Talk to Accnomos", web and Android) reads answers aloud with the device's own built-in voice (the browser's speech synthesis, Android's text-to-speech), not an AI model and not a third-party service. Spoken read-back on a real phone is not yet tested; on the web it is tested with a faked mic and speech engine. The assistant can also take notes, add to-dos, read your calendar and add or remove events, each through a card. After showing a card it reads it back in words and asks "Shall I go ahead? Say yes or no."; a clear yes sends the same signed approval as the Approve button, recorded in the audit log as spoken with what was heard. No, cancel or silence leaves the card for a tap. Anything that sends or moves money (pay runs and overtime, bank actions, sending an invoice or a payment reminder, closing a month) and the HMRC VAT submission always need a tap on the button, never a spoken yes.
 

@@ -242,7 +242,7 @@ export default function LiveVat() {
         {view.can_submit
           ? hmrcStatus?.vatLive
             ? "Connect to HMRC below to submit it, or use File it yourself."
-            : "Use File it yourself below to file it through your bridging software. Filing to HMRC from Accnomos is planned; Connect to HMRC practises the flow on HMRC's sandbox."
+            : "Use File it yourself below to file it through your bridging software."
           : view.submitted
             ? view.submitted_source === "hmrc" && view.received
               ? `Filed with HMRC on ${uk(view.received)}.`

@@ -418,10 +418,10 @@ project venv (no `python3` on this machine's PATH). `ruff` has not been run.
 
 ## Demo sandbox (no sign-in)
 
-- **Live on the production server** (`https://accnomos.com/judges`; the 4 Nov 2026 audit ran every demo flow on it, `docs/reviews/final-audit-4nov/REPORT.md`). `DEMO_MODE=1` (`services/runtime/app/demo.py`) is covered by `services/runtime/tests/test_demo.py` (a small stand-in snapshot) and by `apps/web/e2e/sandbox.spec.ts`, which runs the real seed: start from the landing, approve a receipt, the VAT return filed to a stand-in for HMRC's sandbox (and, in a second test, the simulated fallback), Reset demo, leave to sign-in, and `/judges`.
+- **Live on the production server** (`https://accnomos.com/demo`; the 4 Nov 2026 audit ran every demo flow on it, `docs/reviews/final-audit-4nov/REPORT.md`). `DEMO_MODE=1` (`services/runtime/app/demo.py`) is covered by `services/runtime/tests/test_demo.py` (a small stand-in snapshot) and by `apps/web/e2e/sandbox.spec.ts`, which runs the real seed: start from the landing, approve a receipt, the VAT return filed to a stand-in for HMRC's sandbox (and, in a second test, the simulated fallback), Reset demo, and leave to sign-in.
 - **Seeding time, measured honestly:** the full seed plus the six pre-read documents took **125 s** on a 2-core machine shared with other builds (load average ~36), and the seed alone 68 s at a similar load. It was not measured on an idle machine, so the "about 4 s" figure in the brief is unverified here. That is why it runs once a day in a background thread, started by the first `/health` request and each session gets a copy (about 7 µs each: the file bytes are shared, only the dicts are copied). The first visitor after a restart or after midnight waits for it.
-- **Six documents in Review were not read by a model.** They carry the seed's gold reading (model `seed:gold-reading`, as every seeded document does), so a judge can review and approve at once. Scanning the other 19 in `00 Inbox`, Ask and the planner use the AI the server is configured with, at the owner's cost; nothing stops a visitor using it within the rate limits.
-- **HMRC in a demo is HMRC's sandbox, not live HMRC**: the relay makes a sandbox test organisation for the demo, the visitor signs in with it on HMRC's sandbox pages, and the obligations (HMRC's 2017 test data, not the sample books' quarters) and the receipt are the sandbox's; no real tax is filed (docs/HMRC_SANDBOX_DEMO.md has one live run). If the relay can't make a test user, the demo is simulated instead and says so: made-up calendar quarters and a receipt labelled "Demo — submission simulated" (form bundle `DEMO-000000000000`), with no relay call. Mail is recorded and never sent ("Sent (demo — not actually sent)"). Companies House and the VAT-number check are off.
+- **Six documents in Review were not read by a model.** They carry the seed's gold reading (model `seed:gold-reading`, as every seeded document does), so a visitor can review and approve at once. Scanning the other 19 in `00 Inbox`, Ask and the planner use the AI the server is configured with, at the owner's cost; nothing stops a visitor using it within the rate limits.
+- **Nothing in a demo goes to HMRC**: filing is greyed out there as it is for customers, and the bridging file works. (Builds made with `NEXT_PUBLIC_HMRC_SANDBOX=1` still have the flow against HMRC's sandbox, with a simulated fallback; docs/HMRC_SANDBOX_DEMO.md has one live run.) Mail is recorded and never sent ("Sent (demo — not actually sent)"). Companies House and the VAT-number check are off.
 - **Sessions are in one runtime process's memory.** A restart ends every demo, and with several runtime processes a session would exist in one only. The limits (200 sessions, 2 h idle, 20 MB per session, 512 MB in all) are per process.
 - The demo's mailbox, Outlook address book and calendar are small fictional stand-ins (two messages, two contacts, one event), not the seed's.
 - **Bill pay in the company demo (added 11 Nov 2026, `app/demo_recent.add_bill_pay`):** three fictional supplier bills, unpaid on account, each supplier's PayPal email saved as if the owner had typed it: one due on the demo's today (*Due today › Approve payment*), one *approved in advance* for 5 days later and one planned for PayPal 12 days later (so Home shows *Upcoming PayPal payments*). The approval in advance is written by the seed directly, because `billpay_schedule.approve` refuses while PayPal is not connected, and the demo starts unconnected. Two recent sample sales are recorded as paid into 1240 PayPal clearing (£3,300), so the books cover the £393.60 due and no shortfall warning shows; this is a books figure, not a PayPal balance. Autopilot is off and the approved bill falls due days after a session ends, so opening Home or Purchases (`POST /billpay/run`) pays nothing (`tests/test_demo_billpay.py`). Paying needs the visitor to connect PayPal first; on a server in direct mode that is the server's own PayPal sandbox account, and a payout goes to the supplier's `@example.com` address (reserved, so it stays UNCLAIMED in the sandbox; PayPal returns it after 30 days). Without direct mode a demo refuses to pay and says so. The bills are images, so the card says the payment details printed on them could not be checked.
@@ -519,20 +519,11 @@ Review: `docs/reviews/app-shell/REVIEW.md`.
   with the runtime's sentence for books without VAT). `flutter analyze` and `flutter test` (279 tests) pass, on
   Flutter 3.47.8 in a Linux container; not run on a phone.
 
-## "Join the waiting list" sign-up (submission build)
+## The closed waiting list
 
-Branch `claude/signup-accountants`; review in `docs/reviews/signup-accountants/REVIEW.md`.
-
-- **Tested on the test-mode runtime only.** e2e signs up from the landing page and `/join` and reads the record back
-  from the e2e list file. Whether the live runtime behind accnomos.com has `EARLY_ACCESS_ENABLED=1` (and a persistent
-  `runtime-data` volume) is not visible from the repository: without it every form answers "Sign-ups aren't open on
-  this server yet" with the team's email address.
-- **No email is sent by Accnomos.** The list is a file; the operator exports it (`python -m app.early_access export`)
-  and emails people by hand or with a service named on the privacy page first. "We will set you up" depends on that.
-- **What "a place on the waiting list" means is not defined in the product.** There is no billing in this build; the offer is the
-  operator's commitment, recorded only as the consent wording each person ticked.
-- The accountant copy on the landing page describes `app/accountant.py` and the portal as they are on main; the
-  "Accnomos accountants" opt-in shows only where the server sets `ACCOUNTANT_TEAM_EMAIL`, hence "where it is offered".
+People could join a waiting list until December 2026. No page or route adds to it any more. The list stays a file on the
+server for the owner to count, export and erase (`python -m app.early_access`, `docs/PRODUCTION.md` § 6). Accnomos has
+sent none of the people on it an email.
 
 ## Accountant collaboration
 
@@ -658,26 +649,18 @@ every sharing call ran against httpx mocks shaped like the Microsoft Learn examp
   (`PUBLIC_CHAT_PER_MIN`, default 6) is per process like the global one. One question at a time: no conversation
   history is sent, so follow-ups like "and on Android?" are answered on their own words.
 - `public_kb.md` is curated by hand from the docs; nothing checks that it stays in step with `README.md` and this file.
-- **Two builds of the public site** (`NEXT_PUBLIC_SUBMISSION_MODE`, default `1`, and the runtime's
-  `PUBLIC_SUBMISSION_MODE` for the chat's notes). The judged build leaves out what is not built (iPhone app, more
-  mailboxes) instead of tagging it "coming soon", and shows no launch date; the pre-launch build (`0`) says "Launching
-  November 2026 — get notified" (a `mailto:`, no sign-up list) and tucks sign-in away. Only the default build is
-  tested end to end; the `0` build has been built and its files scanned (the pre-launch words are there), not run in a browser.
-  The submission build is checked twice for pre-launch wording ("Early access / testers", "coming soon", "beta",
-  "launch"/"launching", the early-adopter list): `e2e/submission-mode.spec.ts` reads every page's DOM text, title,
-  description and labels, signed out and in (not the pixels of screenshots), and CI scans every file of the
-  production export (`scripts/prelaunch-words.mjs`). Since 29 Oct 2026 (`docs/reviews/signup-accountants/REVIEW.md`)
-  the submission build also collects sign-ups for the same list, through a neutral "Join the waiting list" form
-  (`POST /public/sign-up`, on the landing page and `/join`), and the privacy page describes that list in every build. "Available on Android" on the landing page means the
-  app exists and builds; per the first hackathon's judging notes the Play production listing was still in review on 27 Oct
-  and no real-phone sign-in is recorded. "Try the demo" (`DemoLink.tsx`) starts a demo sandbox and opens `/judges`
-  inside it in one click; it is a plain link to `/judges` underneath, which explains when the server runs no demos.
-- **Site layout (28 Oct 2026, `docs/reviews/site-layout/REVIEW.md`).** `/terms` and `/judges` now also use the public
+- **Unfinished-product wording is checked twice.** `e2e/public-wording.spec.ts` reads every page's DOM text, title,
+  description and labels, signed out and in (not the pixels of screenshots), and CI scans every file of the production
+  export (`scripts/prelaunch-words.mjs`) for "coming soon", "beta", "launching", "early access" and hackathon wording.
+- **PayPal, bank feeds and eBay are left out of the public pages and the pricing table** unless the web build has
+  `LIVE_PAYPAL`, `LIVE_BANK_FEEDS` or `LIVE_EBAY` set, and the server refuses to connect a customer to a provider's test
+  service (`app/sandbox_services.py`). None of the three has run with live credentials.
+- **Site layout (28 Oct 2026, `docs/reviews/site-layout/REVIEW.md`).** `/terms` also uses the public
   shell signed out. The landing page names landlords and personal finances because the books and the Personal page
   serve them today. Its text comes from
   `docs/marketing/COPY.md` (written by the hosted model), checked line by line against the code; four lines were corrected
   where the deck claimed more than the code does (pricing in the app, "no" to model training whatever the provider,
-  an always-independent second reading, an overtime rate on timesheet cards). **The terms of use were written from this repository's docs, not by a lawyer.** MTD dates and thresholds are
+  an always-independent second reading, an overtime rate on timesheet cards). **The terms of use (rewritten 21 Dec 2026 for paying customers) were written from this repository's docs, not by a lawyer.** MTD dates and thresholds are
   deliberately not stated on the page: gov.uk could not be reached from the session that wrote it, so nothing there
   depends on a rule that was not checked. The "before" screenshots were taken from the `site` branch (the exact export
   Plesk serves at accnomos.com) served locally, because accnomos.com itself was blocked from that session; with no

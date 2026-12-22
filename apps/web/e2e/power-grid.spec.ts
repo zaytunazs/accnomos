@@ -41,7 +41,10 @@ test("off by default; on, PayPal opens in the review grid and Approve selected p
   await expect(grid.getByRole("checkbox", { name: /Row Selection is disabled/ }).first()).toBeVisible(); // not waiting
   const selectable = await boxes.count();
   expect(selectable).toBeGreaterThan(0);
-  await boxes.first().check();
+  // A purchase: an unmatched sale can't be approved until its VAT is chosen.
+  const { items } = await runtime.api<{ items: { transaction_id: string; kind: string; status: string }[] }>("GET", "/payments/paypal/sync");
+  const purchase = items.find((i) => i.kind === "expense" && i.status === "proposed")!;
+  await grid.locator(`.ag-row[row-id="${purchase.transaction_id}"]`).getByRole("checkbox", { name: /toggle row selection/ }).check();
   await expect(approve).toHaveText("Approve selected (1)");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/paypal-review-grid.png`, fullPage: false });
 

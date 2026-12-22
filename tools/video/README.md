@@ -1,5 +1,8 @@
 # tools/video: regenerating the footage, art, previews and voice-over
 
+These scripts made the 2026 videos and are kept as they were: some shots open pages the site no longer has (`/judges`).
+Choose current pages before filming again.
+
 Internal notes for whoever rebuilds the video material. What the outputs are and the judging checklist are in
 `docs/video/README.md`; keep hardware, tool and voice-engine names out of that file and out of anything on screen.
 

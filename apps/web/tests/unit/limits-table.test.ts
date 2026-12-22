@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_PLANS, LIMIT_ROWS, PLAN_CODES, annualSaving, daysUntil, formatLimit, limitCell, money, trialReminder, usageMeters, withVat, type RtAccount, type RtPlan } from "../../src/lib/billing.ts";
+import { DEFAULT_PLANS, LIMIT_ROWS, PLAN_CODES, annualSaving, daysUntil, formatLimit, limitCell, limitRows, money, trialReminder, usageMeters, withVat, type RtAccount, type RtPlan } from "../../src/lib/billing.ts";
 import { scrub } from "../../src/lib/sentry.ts";
 
 const grid = (plans = DEFAULT_PLANS) => Object.fromEntries(LIMIT_ROWS.map((r) => [r.label, PLAN_CODES.map((c) => limitCell(r, c, plans))]));
@@ -15,9 +15,19 @@ test("the limits table is the contract's, row by row", () => {
   assert.deepEqual(g["Marketplace connections"], ["—", "1", "Unlimited"]);
   assert.deepEqual(g["Payroll (employees)"], ["—", "Up to 3", "Up to 20"]);
   assert.deepEqual(g["Autopilot rules"], ["5", "Unlimited", "Unlimited"]);
-  assert.deepEqual(g["Multi-currency, projects and job costing"], ["—", "—", "Included"]);
+  assert.deepEqual(g["Projects and job costing"], ["—", "—", "Included"]);
   assert.deepEqual(g["Support"], ["Email", "Email", "Priority email"]);
   assert.deepEqual(g["VAT returns"], ["Included", "Included", "Included"]);
+});
+
+test("the public table shows only connections a customer can make", () => {
+  const labels = (bankFeeds: boolean, marketplaces: boolean) => limitRows({ bankFeeds, marketplaces }).map((r) => r.label);
+  assert.deepEqual(labels(true, true), LIMIT_ROWS.map((r) => r.label));
+  const off = labels(false, false);
+  assert.ok(!off.includes("Live bank feeds") && !off.includes("Marketplace connections"));
+  assert.ok(off.includes("Bank statement import"));
+  const row = limitRows({ bankFeeds: false, marketplaces: false }).find((r) => r.label === "Bank statement import")!;
+  assert.deepEqual(PLAN_CODES.map((c) => limitCell(row, c)), ["Included", "Included", "Included"]);
 });
 
 test("live limits from GET /plans win over the table; missing keys fall back", () => {

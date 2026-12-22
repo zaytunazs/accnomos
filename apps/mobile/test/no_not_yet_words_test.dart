@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The Android app shows nothing that is not there yet: no "coming soon", "beta", "early access", "launching",
 /// "testers" or "soon" in any text it can display. The same words are swept from every web page, signed in, signed
-/// out and in the demo sandbox (apps/web/e2e/submission-mode.spec.ts).
+/// out and in the demo sandbox (apps/web/e2e/public-wording.spec.ts).
 ///
 /// Reads every string literal in lib/ (comments are left out: they are not shown) and the Android resource strings.
 final _words = <RegExp>[

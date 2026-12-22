@@ -230,7 +230,6 @@ const select = "h-10 rounded-xl border border-border bg-white px-3 text-[14px]";
 /** /self-employment: the quarterly figures (cumulative) and the annual SA103S / SA103F pages. */
 export function ItsaFileItYourself() {
   const account = useAccount();
-  const status = useHmrcStatus();
   const [taxYear, setTaxYear] = useState(thisTaxYear);
   const [periodEnd, setPeriodEnd] = useState<string>(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -247,10 +246,7 @@ export function ItsaFileItYourself() {
           File it yourself
         </h2>
         <p className="text-[15px] leading-7">
-          <strong>{PLANNED}</strong>{" "}
-          {status?.itsaSubmit
-            ? "The Connect to HMRC card above practises the flow on HMRC's sandbox only. To file for real, use these files."
-            : "To file now, use these files."}
+          <strong>{PLANNED}</strong> To file now, use these files.
         </p>
       </section>
       <FilePanel

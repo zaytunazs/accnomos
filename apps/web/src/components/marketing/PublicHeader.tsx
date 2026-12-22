@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { openChat, SUBMISSION_MODE } from "@/lib/public-site";
+import { openChat } from "@/lib/public-site";
 import DemoLink from "./DemoLink";
 import { LogoMark } from "./Marks";
 
@@ -81,27 +81,16 @@ export default function PublicHeader({ path }: { path: string }) {
                 Ask about Accnomos
               </button>
             </li>
-            {/* Pre-launch build only. The test is written out (not SUBMISSION_MODE) so a submission build folds the
-                link and its words out of the client bundle; e2e/submission-mode.spec.ts and scripts/prelaunch-words.mjs. */}
-            {process.env.NEXT_PUBLIC_SUBMISSION_MODE === "0" && (
-              <li>
-                <Link href={signIn} className="rounded-lg px-3 py-2 text-sm font-semibold text-ground/65 hover:text-ground">
-                  Early access / testers
-                </Link>
-              </li>
-            )}
           </ul>
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          {SUBMISSION_MODE && (
-            <Link
-              href={signIn}
-              className="whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-bold text-ground hover:bg-white/10"
-            >
-              Sign in
-            </Link>
-          )}
+          <Link
+            href={signIn}
+            className="whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-bold text-ground hover:bg-white/10"
+          >
+            Sign in
+          </Link>
           <DemoLink className="hidden whitespace-nowrap rounded-lg bg-brass px-4 py-2 text-[15px] font-bold text-ink hover:bg-brass-light sm:inline-block" />
           <button
             ref={button}
@@ -152,17 +141,6 @@ export default function PublicHeader({ path }: { path: string }) {
                 Ask about Accnomos
               </button>
             </li>
-            {process.env.NEXT_PUBLIC_SUBMISSION_MODE === "0" && (
-              <li>
-                <Link
-                  href={signIn}
-                  onClick={() => setOpen(false)}
-                  className="block rounded-lg px-3 py-3 text-sm font-semibold text-ground/70 hover:bg-white/10"
-                >
-                  Early access / testers
-                </Link>
-              </li>
-            )}
           </ul>
         </nav>
         <DemoLink className="mt-3 block rounded-lg bg-brass px-4 py-3 text-center text-base font-bold text-ink hover:bg-brass-light" />

@@ -1,7 +1,7 @@
-# Demo deployment on our own server (the local model server runs on the host; cloudflared publishes api.accnomos.com).
+# Deployment on our own server (the local model server runs on the host; cloudflared publishes api.accnomos.com).
 #   docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
 # Nothing here stores user data; the relay holds only the HMRC client secret from .env. The one exception is the
-# operator's early-adopter list (EARLY_ACCESS_ENABLED=1), kept on the `runtime-data` volume (docs/PRODUCTION.md).
+# operator's closed waiting list, kept on the `runtime-data` volume (docs/PRODUCTION.md).
 # Every container: non-root, read-only root filesystem (tmpfs /tmp), no capabilities, no privilege escalation,
 # healthcheck. See deploy/README.md.
 x-hardened: &hardened
@@ -63,12 +63,10 @@ services:
       COMPANIES_HOUSE_API_KEY: ${COMPANIES_HOUSE_API_KEY:-}
       # The VAT number check goes through the relay, which holds the HMRC credentials (docs/PRODUCTION.md).
       HMRC_RELAY_URL: ${HMRC_RELAY_URL:-http://relay:8787}
-      # Early-adopter sign-ups (POST /public/early-access, app/early_access.py): off unless 1. The list is JSON lines
-      # on the runtime-data volume below, so it survives rebuilds and redeploys; never in the image or the repo.
-      EARLY_ACCESS_ENABLED: ${EARLY_ACCESS_ENABLED:-0}
+      # The waiting list people joined before Accnomos opened (app/early_access.py): closed, nothing adds to it. JSON
+      # lines on the runtime-data volume below, read only by the owner's command line; never in the image or the repo.
       EARLY_ACCESS_FILE: ${EARLY_ACCESS_FILE:-/data/early-access.jsonl}
-      EARLY_ACCESS_PER_MIN: ${EARLY_ACCESS_PER_MIN:-5}
-      # Demo sandbox for judges and visitors (app/demo.py, docs/PRODUCTION.md): off unless DEMO_MODE=1, which refuses
+      # Demo sandbox for visitors (app/demo.py, docs/PRODUCTION.md): off unless DEMO_MODE=1, which refuses
       # to start without DEMO_SECRET (32+ characters). Set both in .env; never commit the secret.
       DEMO_MODE: ${DEMO_MODE:-0}
       DEMO_SECRET: ${DEMO_SECRET:-}
@@ -77,9 +75,12 @@ services:
       PRICE_SEARCH_PROVIDER: ${PRICE_SEARCH_PROVIDER:-}
       # Website chat "Ask about Accnomos" (POST /public/chat, app/public_chat.py): Accnomos-only answers from
       # app/public_kb.md on the server's own model (local Glimmer by default, never a visitor's key).
-      PUBLIC_CONTACT_EMAIL: ${PUBLIC_CONTACT_EMAIL:-zohaibsharif@gmail.com}
+      PUBLIC_CONTACT_EMAIL: ${PUBLIC_CONTACT_EMAIL:-admin@zaytunauk.co.uk}
       # The operator's accountants team (app/accountant.py): clients who opt in share their books with this account.
-      ACCOUNTANT_TEAM_EMAIL: ${ACCOUNTANT_TEAM_EMAIL:-zohaibsharif@gmail.com}
+      ACCOUNTANT_TEAM_EMAIL: ${ACCOUNTANT_TEAM_EMAIL:-admin@zaytunauk.co.uk}
+      # Who may use sandbox connections (PayPal, TrueLayer, eBay sandboxes; app/sandbox_services.py). demo: only the demo
+      # sandbox, so customers never connect a test bank to their own books. all: everyone, for development.
+      TEST_CONNECTIONS: ${TEST_CONNECTIONS:-demo}
       # Bank feeds through TrueLayer (app/bank_feeds.py, docs/research/BANK_FEEDS.md): off while any of the four is empty.
       # Sandbox unless TRUELAYER_ENV=live and BANKFEEDS_LIVE=1. Secrets come from .env only.
       TRUELAYER_CLIENT_ID: ${TRUELAYER_CLIENT_ID:-}
@@ -90,7 +91,6 @@ services:
       BANKFEEDS_LIVE: ${BANKFEEDS_LIVE:-0}
       PUBLIC_CHAT_PER_MIN: ${PUBLIC_CHAT_PER_MIN:-6}
       PUBLIC_CHAT: ${PUBLIC_CHAT:-on}
-      PUBLIC_SUBMISSION_MODE: ${PUBLIC_SUBMISSION_MODE:-1}
       # Accounts and admin (Supabase registry), payments (PayPal default; Stripe hidden), bill pay and add-ons. Empty =
       # that part is off. Secrets come from .env only (deploy/README.md); never commit them.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
@@ -188,4 +188,4 @@ services:
     ports: ["127.0.0.1:8790:8080"]
 
 volumes:
-  runtime-data: {}   # /data in the runtime: the early-adopter list. Back it up; `docker compose down -v` deletes it.
+  runtime-data: {}   # /data in the runtime: the closed waiting list. Back it up; `docker compose down -v` deletes it.

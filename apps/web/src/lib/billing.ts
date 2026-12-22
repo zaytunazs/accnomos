@@ -162,6 +162,7 @@ export interface LimitRow {
   all?: LimitValue;
 }
 
+/** Every limit (the admin edits them all); the public table shows limitRows() below. */
 export const LIMIT_ROWS: LimitRow[] = [
   { key: "users", label: "Users", note: "Accountant access is free and extra" },
   { key: "docs", label: "AI-read documents", note: "Receipts, bills, statements, each month" },
@@ -169,13 +170,32 @@ export const LIMIT_ROWS: LimitRow[] = [
   { key: "bank_feeds", label: "Live bank feeds" },
   { key: "invoices", label: "Sales invoices and quotes", note: "Each month" },
   { key: "marketplaces", label: "Marketplace connections", note: "eBay" },
-  { key: null, label: "VAT returns", note: "Prepare and export; filing to HMRC follows HMRC's approval of our production access", all: true },
+  { key: null, label: "VAT returns", note: "Worked out and exported as a bridging file; you file it with bridging software", all: true },
   { key: null, label: "Income Tax: Self Assessment and quarterly figures", all: true },
   { key: "payroll_employees", label: "Payroll (employees)", note: "Up to" },
   { key: "autopilot_rules", label: "Autopilot rules" },
-  { key: "multi_currency", label: "Multi-currency, projects and job costing" },
+  { key: "projects", label: "Projects and job costing" },
   { key: "support", label: "Support" },
 ];
+
+/** The connections a customer can make on this build (lib/live-features.ts). */
+export interface LiveConnections {
+  bankFeeds: boolean;
+  marketplaces: boolean;
+}
+
+/**
+ * The table's rows: only what a customer can use. Without live bank feeds the row is the statement import every plan has;
+ * without a live marketplace there is no marketplace row.
+ */
+export function limitRows(live: LiveConnections): LimitRow[] {
+  return LIMIT_ROWS.flatMap((r): LimitRow[] => {
+    if (r.key === "bank_feeds" && !live.bankFeeds)
+      return [{ key: null, label: "Bank statement import", note: "CSV and PDF, matched to your books", all: true }];
+    if (r.key === "marketplaces" && !live.marketplaces) return [];
+    return [r];
+  });
+}
 
 /** `support` in words. */
 export const SUPPORT_LABEL: Record<string, string> = { email: "Email", priority_email: "Priority email" };

@@ -70,7 +70,6 @@ test.describe("signed in", () => {
         ["Privacy", "/privacy"],
         ["AI models at work", "/models"],
         ["Demo guide", "/demo"],
-        ["For judges", "/judges"],
       ] as const) {
         await expect(about.getByRole("link", { name, exact: true }), `${route} ${name}`).toHaveAttribute("href", href);
       }

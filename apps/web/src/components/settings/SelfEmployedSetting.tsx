@@ -14,7 +14,7 @@ export default function SelfEmployedSetting({ card, heading }: { card: string; h
           <h3 id="settings-self-employed" className={heading}>I am self-employed</h3>
           <p className="mt-1 text-sm text-muted">
             Adds Self-employment to the menu: quarterly updates for Making Tax Digital for Income Tax, worked out from your
-            approved entries and sent to HMRC&apos;s sandbox when you confirm.{" "}
+            approved entries, as files ready for HMRC-recognised software.{" "}
             {on && <Link href="/self-employment" className="font-bold text-teal-dark">Open Self-employment</Link>}
           </p>
         </div>

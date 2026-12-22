@@ -53,6 +53,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import BaseModel, Field
 
 from accnomos_ledger.bank import BankLine, pair_duplicates
+from app import sandbox_services
 from app.ai.config import is_test_mode
 from app.books import BANK, BANK_LINES, SYSTEM, Books, now, today
 from app.truelayer import (
@@ -152,6 +153,8 @@ def config() -> tuple[TrueLayerConfig | None, bytes | None, str | None]:
     live = os.getenv("TRUELAYER_ENV", "sandbox").strip().lower() == "live"
     if live and os.getenv("BANKFEEDS_LIVE", "").strip() != "1":
         return None, None, "This server points bank feeds at live banks, but they only run in the sandbox here."
+    if not live and (why := sandbox_services.refusal("bank")):
+        return None, None, why
     cfg = TrueLayerConfig(
         client_id=env["TRUELAYER_CLIENT_ID"],
         client_secret=env["TRUELAYER_CLIENT_SECRET"],
