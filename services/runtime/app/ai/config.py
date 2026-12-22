@@ -31,9 +31,11 @@ else:
     except ImportError:  # harness-only installs without FastAPI
         Request = Any
 
-AiMode = Literal["local", "key"]
+AiMode = Literal["local", "key"]  # how it is spoken to: Ollama's /api/chat, or OpenAI-style /chat/completions
 AiRoute = Literal["meta_first", "local_first", "local_only"]
 ROUTES: tuple[AiRoute, ...] = ("meta_first", "local_first", "local_only")
+#: The server's paid backups: last on every route, and never picked for anything but a failover.
+BACKUPS = frozenset({"anthropic", "gemini"})
 
 DEFAULT_OLLAMA_BASE = "http://localhost:11434"
 DEFAULT_OLLAMA_MODEL = "muse-glimmer:30b"
@@ -76,7 +78,8 @@ class AiConfig(BaseModel):
     base_url: str
     model: str
     api_key: str | None = Field(default=None, repr=False)  # never in a repr or a log line
-    # Who serves it: modal | meta | spark | anthropic (the server's chain), local | key (the user's own backend), test.
+    # Who serves it: modal | meta | spark | anthropic | gemini (the server's chain), local | key (the user's own
+    # backend), test.
     provider: str = ""
     # Extra auth headers (Modal proxy auth: Modal-Key / Modal-Secret). Never logged or serialised.
     extra_headers: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
@@ -87,7 +90,8 @@ class AiConfig(BaseModel):
     vision: bool = True  # reads images
     voice: bool = False  # Muse Voice Transcribe (Meta Model API only)
     in_chain: bool = False  # one of the server's AI_PROVIDERS: failover and the circuit breaker apply
-    local: bool = False  # a local model (the user's own computer, or the server's own Glimmer): not a hosted API
+    local: bool = False  # a local model (the user's own computer, or the server's own model): not a hosted API
+    max_sessions: int | None = None  # calls at once before the chain calls it busy and tries the next (chain.py)
     route: AiRoute | None = None  # the user's X-AI-Route, when they chose one
     fallbacks: list[AiConfig] = Field(default_factory=list, repr=False)
 
@@ -205,9 +209,9 @@ def apply_route(cfg: AiConfig, route: str | None) -> AiConfig:
                     back in a usable form (`chain.run(..., accept=...)`), so most calls spend no Meta credit;
     * local_only  - a local model and nothing else: nothing goes to the Meta Model API, voice included.
 
-    "Local" is the user's own computer when they chose it (X-AI-Mode: local), else the server's own Glimmer
-    (`spark`). The server's Anthropic backup (`anthropic`) is never local and always goes last, whatever the route, so
-    documents reach it only when every other provider failed; local only never reaches it. No route (or an unknown
+    "Local" is the user's own computer when they chose it (X-AI-Mode: local), else the server's own model
+    (`spark`). The server's backups (BACKUPS) are never local and always go last, whatever the route, so documents
+    reach them only when every other provider failed; local only never reaches them. No route (or an unknown
     one) leaves the config exactly as before. A route that leaves nothing to try raises ValueError (HTTP 400), so
     local only never quietly reaches a hosted API.
     """
@@ -226,8 +230,8 @@ def apply_route(cfg: AiConfig, route: str | None) -> AiConfig:
             local, cloud = mine, [c for c in server if not c.local]
         else:
             local, cloud = [c for c in server if c.local], mine
-    backup = [c for c in cloud if c.provider == "anthropic"]  # the server's backup: last on every route, never first
-    cloud = [c for c in cloud if c.provider != "anthropic"]
+    backup = [c for c in cloud if c.provider in BACKUPS]  # in AI_PROVIDERS' order
+    cloud = [c for c in cloud if c.provider not in BACKUPS]
     order = {"meta_first": cloud + local + backup, "local_first": local + cloud + backup, "local_only": local}[r]
     if not order:
         if r == "local_only":

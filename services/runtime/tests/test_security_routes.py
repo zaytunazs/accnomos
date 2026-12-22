@@ -219,6 +219,7 @@ TALKS_HTTP = {
     "ai/voice.py": "cfg.base_url",
     "ai/stt.py": "Muse: the user's key-mode cfg.base_url or MODEL_API_BASE; local: SPARK_WHISPER_URL/STT_BASE (env)",
     "ai/anthropic.py": "the anthropic chain provider's c.base_url (ANTHROPIC_BASE, server env, ai/providers.py)",
+    "ai/hosted.py": "a chain provider's c.base_url (SPARK_LLM_BASE, GEMINI_BASE; server env, ai/providers.py) or cfg.base_url",
     "ai/verify.py": "cfg.base_url or BASETEN_BASE",
     "ai/remind.py": "httpx errors only",
     "ai/plan.py": "httpx errors only",

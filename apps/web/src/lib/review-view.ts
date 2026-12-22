@@ -106,7 +106,7 @@ export function toUi(p: RtProposal): UiProposal {
       ? "Calculated by code from your mileage log"
       : p.model.startsWith("seed:")
         ? "Pre-read sample document" // the sample books' seed: the gold fields, no model ran (tools/seed_demo.py)
-        : p.served_by && ["modal", "meta", "spark", "anthropic"].includes(p.served_by.provider)
+        : p.served_by && ["modal", "meta", "spark", "anthropic", "gemini"].includes(p.served_by.provider)
           ? `Read by ${shortModelName(p.served_by.model)}` // the server's chain: the card's line says where
           : local
             ? "Read by the open-weights model on your machine"

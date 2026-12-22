@@ -77,7 +77,8 @@ async def _probe(c: AiConfig) -> tuple[str, str, int | None]:
             if c.mode == "key":
                 page = "?limit=1000" if c.provider == "anthropic" else ""  # the Messages API's model list pages by 20
                 r = await client.get(f"{c.base_url}/models{page}", headers=c.auth_headers())
-                names = [m.get("id") for m in (r.json().get("data") or [])] if r.status_code == 200 else []
+                names = [str(m.get("id")) for m in (r.json().get("data") or [])] if r.status_code == 200 else []
+                names = [n.removeprefix("models/") for n in names]  # Google lists its ids as models/<id>
             else:
                 r = await client.get(f"{c.base_url}/api/tags", headers=c.auth_headers())
                 names = [m.get("name") for m in (r.json().get("models") or [])] if r.status_code == 200 else []

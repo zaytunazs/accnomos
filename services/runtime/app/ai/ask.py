@@ -29,7 +29,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from app.ai import anthropic, chain
+from app.ai import anthropic, chain, hosted
 from app.ai.config import AiConfig
 from app.ai.extract import ExtractionError, parse_model_json
 from app.ask_router import (
@@ -730,23 +730,30 @@ async def _stream_one(
             async for text in anthropic.stream_chat(client, cfg, body, lambda r: _lines(r, cfg.first_token_s)):
                 yield text
             return
-        headers = cfg.auth_headers()
-        async with client.stream("POST", f"{cfg.base_url}/chat/completions", json=body, headers=headers) as r:
-            if r.is_error:
-                await r.aread()
-                r.raise_for_status()
-            async for line in _lines(r, cfg.first_token_s):
-                if not line.startswith("data:"):
+        payload: dict[str, Any] | None = hosted.request_body(cfg, body)
+        while payload is not None:
+            async with client.stream(
+                "POST", f"{cfg.base_url}/chat/completions", json=payload, headers=cfg.auth_headers()
+            ) as r:
+                if r.is_error:
+                    await r.aread()
+                    payload = hosted.without_schema(cfg, r.status_code, payload)
+                    if payload is None:
+                        r.raise_for_status()
                     continue
-                data = line.removeprefix("data:").strip()
-                if data == "[DONE]":
-                    return
-                choices = _json_line(data).get("choices") or []
-                content = (choices[0].get("delta") or {}).get("content") if choices else None
-                if isinstance(content, list):
-                    content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
-                if content:
-                    yield content
+                async for line in _lines(r, cfg.first_token_s):
+                    if not line.startswith("data:"):
+                        continue
+                    data = line.removeprefix("data:").strip()
+                    if data == "[DONE]":
+                        return
+                    choices = _json_line(data).get("choices") or []
+                    content = (choices[0].get("delta") or {}).get("content") if choices else None
+                    if isinstance(content, list):
+                        content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+                    if content:
+                        yield content
+                return
 
 
 async def _call_model(

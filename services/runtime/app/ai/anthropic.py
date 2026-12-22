@@ -1,6 +1,6 @@
 """The `anthropic` provider: the Anthropic Messages API as the backup when our own server (the Spark) cannot answer.
 
-    AI_PROVIDERS=spark,anthropic       # the server's own models first, Anthropic second (owner's decision, 11 Nov 2026)
+    AI_PROVIDERS=spark,anthropic,gemini   # the server's own models first, Anthropic second (app/ai/providers.py)
 
 Settings: ANTHROPIC_API_KEY (no key: left out of the chain), ANTHROPIC_MODEL (default `claude-haiku-5-5`, the cheap
 vision model), ANTHROPIC_VERIFY_MODEL (the Verifier's model when it runs here; default ANTHROPIC_MODEL),
@@ -360,6 +360,8 @@ async def post_openai(
     """The hosted-provider POST every call site makes: `{base}/chat/completions` with `hdrs`, or, for the Anthropic
     provider, the Messages API through `post_chat` (its own headers, not `hdrs`). Either way the reply is
     chat-completions shaped."""
+    from app.ai import hosted  # late: hosted uses this module's schema cleaning
+
     if is_anthropic(cfg):
         return await post_chat(client, cfg, body)
-    return await client.post(f"{cfg.base_url}/chat/completions", json=dict(body), headers=dict(hdrs))
+    return await hosted.post_chat(client, cfg, body, hdrs)

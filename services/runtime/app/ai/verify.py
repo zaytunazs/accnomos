@@ -57,7 +57,7 @@ TIMEOUT_S = 180.0
 BASETEN_BASE = "https://inference.baseten.co/v1"
 DEFAULT_BASETEN_MODEL = "meta-models/muse-spark-open"  # as Baseten's /v1/models lists it (checked 27 Oct 2026)
 
-BackendKind = Literal["baseten", "meta", "ollama", "anthropic"]
+BackendKind = Literal["baseten", "meta", "ollama", "anthropic", "gemini", "spark"]
 VerifierProvider = Literal["chain", "anthropic", "spark"]
 
 
@@ -104,8 +104,8 @@ def backend_for(c: AiConfig) -> VerifierBackend:
         kind = "ollama"
     elif c.provider == "baseten":
         kind = "baseten"
-    elif anthropic.is_anthropic(c):
-        kind = "anthropic"
+    elif c.provider in ("anthropic", "gemini", "spark"):
+        kind = c.provider  # type: ignore[assignment]
     else:
         kind = "meta"
     return VerifierBackend(kind=kind, base_url=c.base_url, model=c.model, api_key=c.api_key, src=c)
@@ -321,14 +321,14 @@ async def _call_openai_compatible(
             "json_schema": {"name": "verifier", "strict": True, "schema": schema},
         },
     }
-    if be.kind in ("meta", "anthropic"):
+    if be.kind != "baseten":
         body["reasoning_effort"] = "low"
     else:
         body["temperature"] = 0
     headers = {**(be.src.extra_headers if be.src else {}), "Authorization": f"Bearer {be.api_key}"}
     r = await (
-        anthropic.post_chat(client, be.src, body)
-        if be.kind == "anthropic" and be.src is not None
+        anthropic.post_openai(client, be.src, body, headers)
+        if be.src is not None
         else client.post(f"{be.base_url}/chat/completions", json=body, headers=headers)
     )
     r.raise_for_status()

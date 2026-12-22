@@ -1,15 +1,24 @@
 """The server's AI provider chain (AI_PROVIDERS), so no AI call depends on one machine.
 
-    AI_PROVIDERS=spark,anthropic       # the production order since 11 Nov 2026: our own server first, Anthropic backup
+    AI_PROVIDERS=spark,anthropic,gemini   # the production order since 22 Dec 2026: our own server first, then backups
+
+To change the order, change that line and restart the runtime. Remove a name to stop using it.
 
 Owner's decision (11 Nov 2026): customer documents no longer go to Meta's Model API (the live server's
 `muse-spark-1.3-contributor` model may be trained on). The server's own models answer first; Anthropic's API is the
-backup when they cannot.
+backup when they cannot. 22 Dec 2026: Qwen4 answers on our own server, and Google's Gemini is the second backup.
 
-* spark     -> Muse Glimmer 30B on our own server (local model runtime): OLLAMA_BASE, OLLAMA_MODEL.
+* spark     -> the model on our own server. With SPARK_LLM_BASE (an OpenAI-style .../v1 URL): SPARK_LLM_MODEL (default
+               qwen4-35b-a3b), SPARK_MAX_TOKENS, SPARK_PRIORITY (app/ai/hosted.py). Without it: Muse Glimmer 30B
+               through Ollama, OLLAMA_BASE and OLLAMA_MODEL, as before.
+               SPARK_MAX_SESSIONS (default 8, 0 = no limit): with that many calls running, the next one goes to the
+               backups, and waits for our own server only when no backup answers.
 * anthropic -> the Anthropic Messages API (app/ai/anthropic.py): ANTHROPIC_API_KEY, ANTHROPIC_MODEL (default
                claude-haiku-5-5), ANTHROPIC_VERIFY_MODEL, ANTHROPIC_BASE, ANTHROPIC_VERSION, ANTHROPIC_MAX_TOKENS.
                Under Anthropic's Commercial Terms it may not train on the content; no zero data retention by default.
+* gemini    -> Google's Gemini API, through its OpenAI-compatible endpoint: GEMINI_API_KEY, GEMINI_MODEL (default
+               gemini-3.5-flash-lite), GEMINI_BASE. The key must belong to a project with billing: Google's terms allow
+               only paid use for apps offered in the UK.
 * modal     -> Muse Glimmer 30B on a hosted GPU (tools/modal_glimmer.py: a cloud GPU behind a web endpoint).
                MODAL_GLIMMER_URL, MODAL_MODEL (default muse-glimmer:30b), and, with proxy auth,
                MODAL_PROXY_TOKEN_ID + MODAL_PROXY_TOKEN_SECRET. Supported, not deployed.
@@ -19,7 +28,7 @@ backup when they cannot.
 A provider without its settings (no URL, no key) is left out of the chain and shown as "not configured".
 Timeouts per provider, in seconds: <NAME>_CONNECT_S, <NAME>_FIRST_TOKEN_S (the longest wait for a reply to start,
 which covers a hosted GPU cold start), <NAME>_REQUEST_S (the longest one attempt may take in all); NAME is MODAL,
-META, SPARK or ANTHROPIC. Test mode keeps the chain's names and order but points every provider at the stub AI.
+META, SPARK, ANTHROPIC or GEMINI. Test mode keeps the chain's names and order but points every provider at the stub AI.
 """
 
 from __future__ import annotations
@@ -42,9 +51,14 @@ from app.ai.config import (
     stub_ai_base,
 )
 
-ProviderName = Literal["modal", "meta", "spark", "anthropic"]
-KNOWN: tuple[ProviderName, ...] = ("modal", "meta", "spark", "anthropic")
-RECOMMENDED = "spark,anthropic"
+ProviderName = Literal["modal", "meta", "spark", "anthropic", "gemini"]
+KNOWN: tuple[ProviderName, ...] = ("modal", "meta", "spark", "anthropic", "gemini")
+RECOMMENDED = "spark,anthropic,gemini"
+
+DEFAULT_SPARK_LLM_MODEL = "qwen4-35b-a3b"
+DEFAULT_SPARK_SESSIONS = 8  # of the model server's 16; the rest is for the owner's other work
+DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 #: (connect, first token, whole request) seconds by default.
 #: Hosted GPU: a cold start loads ~18 GB from a volume (60-120 s).
@@ -53,6 +67,7 @@ DEFAULT_TIMEOUTS: dict[str, tuple[float, float, float]] = {
     "meta": (10.0, 90.0, 120.0),
     "spark": (5.0, 180.0, 200.0),
     "anthropic": (10.0, 90.0, 120.0),
+    "gemini": (10.0, 90.0, 120.0),
 }
 
 LABELS: dict[str, str] = {
@@ -60,6 +75,7 @@ LABELS: dict[str, str] = {
     "meta": "hosted model API",
     "spark": "our own server",  # shown to users: no hardware or vendor names
     "anthropic": "backup provider (Anthropic)",
+    "gemini": "backup provider (Google)",
     "local": "your machine",
     "key": "your own API key",
     "test": "test stub",
@@ -107,6 +123,14 @@ def _seconds(env: Mapping[str, str], name: str) -> tuple[float, float, float]:
         except ValueError:
             out.append(base[i])
     return out[0], out[1], out[2]
+
+
+def _spark_sessions(env: Mapping[str, str]) -> int | None:
+    try:
+        n = int(env.get("SPARK_MAX_SESSIONS") or DEFAULT_SPARK_SESSIONS)
+    except ValueError:
+        n = DEFAULT_SPARK_SESSIONS
+    return n if n > 0 else None
 
 
 def provider_config(name: ProviderName, env: Mapping[str, str] | None = None) -> AiConfig | None:
@@ -157,12 +181,26 @@ def provider_config(name: ProviderName, env: Mapping[str, str] | None = None) ->
             voice=True,
             **common,
         )
+    if name == "gemini":
+        key = (env.get("GEMINI_API_KEY") or "").strip()
+        if not key:
+            return None
+        return AiConfig(
+            mode="key",
+            base_url=(env.get("GEMINI_BASE") or DEFAULT_GEMINI_BASE).rstrip("/"),
+            model=(env.get("GEMINI_MODEL") or "").strip() or DEFAULT_GEMINI_MODEL,
+            api_key=key,
+            **common,
+        )
+    own = {**common, "local": True, "max_sessions": _spark_sessions(env)}  # local: a local model for X-AI-Route
+    if base := (env.get("SPARK_LLM_BASE") or "").strip():
+        model = (env.get("SPARK_LLM_MODEL") or "").strip() or DEFAULT_SPARK_LLM_MODEL
+        return AiConfig(mode="key", base_url=base.rstrip("/"), model=model, **own)
     return AiConfig(
         mode="local",
         base_url=(env.get("OLLAMA_BASE") or DEFAULT_OLLAMA_BASE).rstrip("/"),
         model=env.get("OLLAMA_MODEL") or DEFAULT_OLLAMA_MODEL,
-        local=True,  # the server's own Glimmer: a local model for X-AI-Route
-        **common,
+        **own,
     )
 
 
@@ -214,15 +252,15 @@ def describe(env: Mapping[str, str] | None = None) -> list[ProviderInfo]:
         cfg = _test_config(name) if is_test_mode() else provider_config(name, env)
         why = None
         if cfg is None:
-            why = {"modal": "the hosted GPU endpoint is not set", "anthropic": "ANTHROPIC_API_KEY is not set"}.get(
-                name, "META_API_KEY is not set"
-            )
+            why = "the hosted GPU endpoint is not set" if name == "modal" else f"{name.upper()}_API_KEY is not set"
         if cfg is not None:
             model = cfg.model
         elif name == "modal":
             model = env.get("MODAL_MODEL") or DEFAULT_OLLAMA_MODEL
         elif name == "anthropic":
             model = env.get("ANTHROPIC_MODEL") or anthropic.DEFAULT_MODEL
+        elif name == "gemini":
+            model = env.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
         else:
             model = env.get("MODEL_API_MODEL") or DEFAULT_MODEL_API_MODEL
         out.append(

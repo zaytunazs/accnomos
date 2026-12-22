@@ -265,7 +265,13 @@ The form gives the same answer for new and repeat addresses, so it cannot be use
 
 ## 7. The AI provider chain (runtime)
 
-**Production setting since 11 Nov 2026: `AI_PROVIDERS=spark,anthropic`.** Owner's decision: customer documents no
+**Production setting from 22 Dec 2026: `AI_PROVIDERS=spark,anthropic,gemini`** (owner's decision), once the web server
+runs this version and the privacy page names both backups. Our own server's model answers first; `anthropic`, then `gemini`, only
+when it is down, slow or full. To change the order, change that one line and restart the runtime. "Full" means
+`SPARK_MAX_SESSIONS` calls are running: the next call goes to a backup, and waits for our own server only when no
+backup answers. A call on the local-only route always waits.
+
+**11 Nov to 22 Dec 2026: `AI_PROVIDERS=spark,anthropic`.** Owner's decision: customer documents no
 longer go to the hosted model's API (the live server's Contributor-tier hosted model is one its provider may train on). Every AI
 call that names no backend of its own (no `X-AI-*` headers, or `X-AI-Mode: auto`) is read by the local open-weights model on our own
 server first; only when it is down, times out or refuses does the same request go to Anthropic's Messages API
@@ -280,7 +286,11 @@ Code: `services/runtime/app/ai/providers.py` (the chain), `app/ai/chain.py` (fai
 
 | Variable | Value |
 |---|---|
-| `AI_PROVIDERS` | ordered, comma-separated: `spark`, `anthropic`, `modal`, `meta`. Unset = no chain (the single `AI_MODE` default, as before) |
+| `AI_PROVIDERS` | ordered, comma-separated: `spark`, `anthropic`, `gemini`, `modal`, `meta`. Unset = no chain (the single `AI_MODE` default, as before) |
+| `SPARK_LLM_BASE`, `SPARK_LLM_MODEL` | our own server's chat-completions model server (a `.../v1` URL) and its model (default `qwen4-35b-a3b`). Unset = the server at `OLLAMA_BASE`, as before |
+| `SPARK_MAX_SESSIONS` | default `8`: calls at once before a backup takes the next one; `0` = no limit |
+| `SPARK_PRIORITY`, `SPARK_MAX_TOKENS` | defaults `-10` (lower goes first; the server's own default is 0) and `8192` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE` | the second backup (default model `gemini-3.5-flash-lite`). No key = left out. Use a key from a project with billing: the provider's terms (23 March 2026) allow only paid services for apps offered in the UK, and on paid services it does not use the content to improve its products. Name the provider on the privacy page first |
 | `ANTHROPIC_API_KEY` | the Anthropic provider's key (server environment only; sent only as `x-api-key`). No key = Anthropic left out |
 | `ANTHROPIC_MODEL` | default `claude-haiku-5-5` (the cheap vision model; checked on `platform.claude.com` 11 Nov 2026) |
 | `ANTHROPIC_VERIFY_MODEL` | the Verifier's model when it reads on Anthropic; default `ANTHROPIC_MODEL` |
@@ -293,13 +303,14 @@ Code: `services/runtime/app/ai/providers.py` (the chain), `app/ai/chain.py` (fai
 | `MODAL_PROXY_TOKEN_ID`, `MODAL_PROXY_TOKEN_SECRET` | A hosted GPU proxy-auth token, sent as `Modal-Key` / `Modal-Secret`; needed when the endpoint was deployed with `MODAL_PROXY_AUTH=1` (recommended). Secrets: server environment only |
 | `META_API_KEY`, `MODEL_API_BASE`, `MODEL_API_MODEL` | the hosted model's API provider (defaults `https://api.meta.ai/v1`, `muse-spark-1.3`). No key = the hosted model left out |
 | `OLLAMA_BASE`, `OLLAMA_MODEL` | our own server (defaults `http://localhost:11434`, `muse-glimmer:30b`) |
-| `<NAME>_CONNECT_S`, `<NAME>_FIRST_TOKEN_S`, `<NAME>_REQUEST_S` | per provider (`MODAL`, `META`, `SPARK`, `ANTHROPIC`), seconds: connect; the longest wait for a reply to start; the longest one attempt may take. Defaults hosted GPU 10 / 150 / 240 (a cold start is 60-120 s), the hosted model's API 10 / 90 / 120, Spark 5 / 180 / 200, Anthropic 10 / 90 / 120 |
+| `<NAME>_CONNECT_S`, `<NAME>_FIRST_TOKEN_S`, `<NAME>_REQUEST_S` | per provider (`MODAL`, `META`, `SPARK`, `ANTHROPIC`, `GEMINI`), seconds: connect; the longest wait for a reply to start; the longest one attempt may take. Defaults hosted GPU 10 / 150 / 240 (a cold start is 60-120 s), the hosted model's API 10 / 90 / 120, Spark 5 / 180 / 200, `anthropic` and `gemini` 10 / 90 / 120 |
 | `AI_BREAKER_FAILURES`, `AI_BREAKER_COOLDOWN_S` | circuit breaker: after this many failures in a row a provider is skipped for this long (defaults 3 and 120) |
 | `AI_HEALTH_PROBE_MODAL` | `1` = `/ai/health` probes the hosted GPU for real. Off by default: a probe would start a paid GPU container |
 | `BASETEN_API_KEY` | unchanged: with the chain, the Verifier tries the open-weights verifier model (hosted open weights) first, then the chain |
 
 Failover happens on a timeout, a connection error, HTTP 5xx, 402 or 429 (billing, rate limit), and 401/403/404/408
-(that provider's own credentials, model or gateway); never on any other 4xx (our own bad request) or on a reply that does
+(that provider's own credentials, model or gateway), and on a 400 whose message is about the key, workspace, credit
+balance or billing; never on any other 4xx (our own bad request) or on a reply that does
 not parse (Anthropic's 529 "overloaded" is a 5xx). A streamed Ask answer fails over only before its first token.
 Voice transcription has its own chain (`app/ai/stt.py`): our own server's speech-to-text by default (`STT_PROVIDER=local`,
 `STT_BASE`, or a full `SPARK_WHISPER_URL`; `SPARK_WHISPER_MODEL`, `SPARK_WHISPER_KEY`, `WHISPER_STT_TIMEOUT_S`), the hosted speech-to-text model
