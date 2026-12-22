@@ -458,7 +458,7 @@ def test_admin_ai_status_is_for_admins_only(monkeypatch: pytest.MonkeyPatch) -> 
     r = client.get("/admin/ai-status", headers={"X-Graph-Token": "t", "X-User": "ops@example.co.uk"})
     assert r.status_code == 200, r.text
     got = r.json()
-    assert got["health"]["chain"] == ["modal", "meta", "spark"] and got["recommended"] == "spark,anthropic"
+    assert got["health"]["chain"] == ["modal", "meta", "spark"] and got["recommended"] == "spark,anthropic,gemini"
     assert got["verifier_provider"] == "chain" and isinstance(got["stt"], list)
     for secret in (*SECRETS, MODAL, SPARK):
         assert secret not in r.text

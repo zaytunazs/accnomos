@@ -1,7 +1,7 @@
 """Document in, `Proposal` out.
 
-hash -> crop -> extract -> repair -> checks -> (second read if unsure) -> decide -> verify (if passed) -> journal
--> filename.
+hash -> crop -> extract -> repair -> checks -> (second read if unsure) -> decide -> verify (if passed)
+-> (second look by a backup provider if it still does not hold together) -> journal -> filename.
 
 `process_document` takes any accepted file once `app.formats.prepare` has made it readable (a PDF's first page and
 its text, a HEIC as JPEG, an email body as text); `process_image` is the image path it shares.
@@ -16,10 +16,11 @@ import uuid
 from collections.abc import Callable
 from datetime import date
 
+from app.ai import second_look
 from app.ai.config import AiConfig
 from app.ai.crop import CropResult, crop_document, reread_image
 from app.ai.extract import ExtractionError, extract_document
-from app.ai.verify import verify
+from app.ai.verify import VerifierReading, compare, verify
 from app.checks import UNKNOWN_SUPPLIER, SupplierKnowledge, decide, run_checks
 from app.formats import Prepared
 from app.journal import draft_journal
@@ -115,6 +116,23 @@ def _check_score(checks: list[Check]) -> tuple[int, int]:
     )
 
 
+def _as_reading(doc: ExtractedDoc) -> VerifierReading:
+    """A full reading in the Verifier's shape, so `compare` can set it against another one."""
+    return VerifierReading(
+        seller=doc.supplier_name,
+        vat_registration=doc.supplier_vat_number,
+        issue_date=doc.date,
+        amount_before_vat=doc.net_total,
+        vat_amount=doc.vat_total,
+        amount_payable=doc.gross_total,
+    )
+
+
+def _note(message: str) -> Check:
+    # SECOND_READ, not a code of its own: installed phone apps already know it as a note, not a passed check
+    return Check(code="SECOND_READ", ok=True, severity="warn", message=message)
+
+
 async def process_image(
     image_bytes: bytes | None,
     mime: str | None,
@@ -147,14 +165,14 @@ async def process_image(
         cropped = CropResult(image_bytes or b"", None, "none", "not a photo" if image_bytes else "no image")
     page = cropped.image_bytes if image_bytes is not None else None
 
-    async def read(img: bytes | None) -> tuple[ExtractedDoc, dict, list[Check], list[Check]]:
+    async def read(img: bytes | None, by: AiConfig = cfg) -> tuple[ExtractedDoc, dict, list[Check], list[Check]]:
         hint = extraction_hint(rules)
         if hint:  # books outside the UK only: UK readings are asked exactly as before
-            doc, meta = await extract_document(img, mime, cfg, text=text, hint=hint)
+            doc, meta = await extract_document(img, mime, by, text=text, hint=hint)
         elif text is None:
-            doc, meta = await extract_document(img, mime, cfg)
+            doc, meta = await extract_document(img, mime, by)
         else:
-            doc, meta = await extract_document(img, mime, cfg, text=text)
+            doc, meta = await extract_document(img, mime, by, text=text)
         repairs = repair(doc, business_name)
         supplier = suppliers(doc) if suppliers else UNKNOWN_SUPPLIER  # after repair: it may swap the parties
         checks = run_checks(
@@ -169,7 +187,22 @@ async def process_image(
         )
         return doc, meta, repairs, repairs + checks
 
-    doc, meta, repairs, checks = await read(page)
+    async def check_twice(d: ExtractedDoc) -> Verification | None:
+        if text is None:
+            return await verify(image_bytes, d, cfg, mime=mime)
+        return await verify(image_bytes, d, cfg, mime=mime, text=text)
+
+    looked = False
+    try:
+        doc, meta, repairs, checks = await read(page)
+    except ExtractionError as exc:
+        # `served`: the model answered, and its answer could not be read as a document
+        backup = second_look.provider(cfg, exc.served.provider if exc.served else None)
+        if backup is None:
+            raise
+        looked = True
+        doc, meta, repairs, checks = await read(page, backup)
+        checks.append(_note("Read by a backup AI because the first reading could not be used"))
     # At most one retry, and only on an image: the same text reads the same twice
     if page is not None and (why := second_read_reason(doc, checks)):
         try:
@@ -205,13 +238,47 @@ async def process_image(
     status, reasons = decide(checks)
     verification = None
     if status == "proposed":  # only spend a second model call on readings that passed every check
-        if text is None:
-            verification = await verify(image_bytes, doc, cfg, mime=mime)
-        else:
-            verification = await verify(image_bytes, doc, cfg, mime=mime, text=text)
+        verification = await check_twice(doc)
         if verification is not None:
             checks.append(verification_check(verification))
             status, reasons = decide(checks)
+    served = meta.get("served")
+    if (
+        not looked
+        and (why := second_look.reason(doc, checks))
+        and (backup := second_look.provider(cfg, served.provider if served else None))
+    ):
+        look = None
+        try:
+            look = await read(page, backup)
+        except ExtractionError:
+            checks.append(_note(f"A backup AI could not read this either ({why}); first reading kept"))
+        if look is not None:
+            other = look[0]
+            against_first = compare(doc, _as_reading(other), f"{look[1]['backend']}:{look[1]['model']}")
+            unsettled = verification is not None and not verification.error and not verification.agree_all
+            if against_first.agree_all and unsettled:
+                # Two of three readings agree on the first one
+                verification = against_first.model_copy(update={"served_by": look[1].get("served")})
+                checks = [c for c in checks if c.code != "VERIFIER_AGREES"] + [verification_check(verification)]
+                kept = "it agrees with the first reading"
+            elif _check_score(look[3]) < _check_score([c for c in checks if c.code != "VERIFIER_AGREES"]) or (
+                unsettled and _check_score(look[3])[0] == 0
+            ):
+                # The new reading holds together better. It only passes when another reading agrees.
+                extra = [c for c in checks if c.code in ("CROP", "SECOND_READ")]
+                doc, meta, repairs, checks = look
+                verification = None
+                checks.extend(extra)
+                if decide(checks)[0] == "proposed":
+                    verification = await check_twice(doc)
+                    if verification is not None:
+                        checks.append(verification_check(verification))
+                kept = "its reading is used"
+            else:
+                kept = "the first reading is kept"
+            checks.append(_note(f"A backup AI looked again because {why}; {kept}"))
+        status, reasons = decide(checks)
     return Proposal(
         id=uuid.uuid4().hex,
         doc_sha256=digest,

@@ -18,7 +18,7 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, Field
 
-from app.ai import anthropic
+from app.ai import anthropic, chain
 from app.ai.config import AiConfig
 from app.ai.extract import TIMEOUT_S, ExtractionError, image_mime, parse_model_json, user_message
 from app.property import BY_KEY
@@ -200,10 +200,19 @@ def _validate(raw: str) -> PropertyReading:
 async def read_property_document(
     image_bytes: bytes | None, mime: str | None, cfg: AiConfig, *, text: str | None = None
 ) -> tuple[PropertyReading, dict[str, Any]]:
-    """One strict-JSON call to the user's backend, asked once more when the first reply is not valid JSON.
+    """One strict-JSON call to the user's backend (or to the server's chain, with its failover), asked once more when
+    the first reply is not valid JSON.
 
-    Raises ExtractionError when it cannot answer.
+    Raises ExtractionError when none can answer.
     """
+    return await chain.run_reader(
+        cfg, "property", lambda c: _read_one(image_bytes, mime, c, text=text), vision=image_bytes is not None
+    )
+
+
+async def _read_one(
+    image_bytes: bytes | None, mime: str | None, cfg: AiConfig, *, text: str | None = None
+) -> tuple[PropertyReading, dict[str, Any]]:
     if image_bytes is None and not text:
         raise ExtractionError("Nothing to read: no image and no text")
     b64 = None
