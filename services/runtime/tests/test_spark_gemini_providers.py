@@ -301,3 +301,13 @@ async def test_health_reads_googles_model_names(monkeypatch: pytest.MonkeyPatch)
     _fake(monkeypatch, **lists)
     health = await routes_ai.ai_health()
     assert [(p.name, p.status) for p in health.providers] == [("spark", "up"), ("anthropic", "up"), ("gemini", "up")]
+
+
+async def test_a_key_without_its_own_workspace_names_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AI_PROVIDERS", "anthropic")
+    seen = _fake(monkeypatch)
+    await call_json_model(cfg(), MSGS, SCHEMA)
+    assert "anthropic-workspace-id" not in seen[0][2]
+    monkeypatch.setenv("ANTHROPIC_WORKSPACE_ID", "wrkspc_test")
+    await call_json_model(cfg(), MSGS, SCHEMA)
+    assert seen[1][2]["anthropic-workspace-id"] == "wrkspc_test"

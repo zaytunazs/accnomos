@@ -301,6 +301,7 @@ Code: `services/runtime/app/ai/providers.py` (the chain), `app/ai/chain.py` (fai
 | `SPARK_PRIORITY`, `SPARK_MAX_TOKENS` | defaults `-10` (lower goes first; the server's own default is 0) and `8192` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE` | the second backup (default model `gemini-3.5-flash-lite`). No key = left out. Use a key from a project with billing: the provider's terms (23 March 2026) allow only paid services for apps offered in the UK, and on paid services it does not use the content to improve its products. Name the provider on the privacy page first |
 | `ANTHROPIC_API_KEY` | the Anthropic provider's key (server environment only; sent only as `x-api-key`). No key = Anthropic left out |
+| `ANTHROPIC_WORKSPACE_ID` | only for a key that is not scoped to one workspace, which is otherwise refused with HTTP 400: the workspace its calls and spend count towards |
 | `ANTHROPIC_MODEL` | default `claude-haiku-5-5` (the cheap vision model; checked on `platform.claude.com` 11 Nov 2026) |
 | `ANTHROPIC_VERIFY_MODEL` | the Verifier's model when it reads on Anthropic; default `ANTHROPIC_MODEL` |
 | `ANTHROPIC_BASE`, `ANTHROPIC_VERSION`, `ANTHROPIC_MAX_TOKENS` | defaults `https://api.anthropic.com/v1`, `2026-10-21` (the `anthropic-version` header), `4096` |

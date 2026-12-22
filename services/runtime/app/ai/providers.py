@@ -165,7 +165,7 @@ def provider_config(name: ProviderName, env: Mapping[str, str] | None = None) ->
             base_url=(env.get("ANTHROPIC_BASE") or anthropic.DEFAULT_BASE).rstrip("/"),
             model=(env.get("ANTHROPIC_MODEL") or "").strip() or anthropic.DEFAULT_MODEL,
             api_key=key,
-            extra_headers={"anthropic-version": anthropic.version(env)},
+            extra_headers={"anthropic-version": anthropic.version(env), **anthropic.workspace_header(env)},
             voice=False,
             **common,
         )

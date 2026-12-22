@@ -84,6 +84,13 @@ def max_tokens(env: Mapping[str, str] | None = None) -> int:
         return DEFAULT_MAX_TOKENS
 
 
+def workspace_header(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """A key that is not scoped to a workspace is refused (HTTP 400) unless the request names one."""
+    env = os.environ if env is None else env
+    wid = (env.get("ANTHROPIC_WORKSPACE_ID") or "").strip()
+    return {"anthropic-workspace-id": wid} if wid else {}
+
+
 def version(env: Mapping[str, str] | None = None) -> str:
     env = os.environ if env is None else env
     return (env.get("ANTHROPIC_VERSION") or "").strip() or DEFAULT_VERSION
